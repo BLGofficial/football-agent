@@ -878,7 +878,7 @@ async function startMatchWorkflow(matchText, fixtureId = null) {
   try {
     await consumeSsePost(
       "/api/analyze",
-      { match: matchText.trim(), bankroll, currency: CURRENCY, custom_odds, fixture_id: fixtureId },
+      { match: matchText.trim(), bankroll, currency: CURRENCY, custom_odds, fixture_id: fixtureId, language: window.I18n?.locale || "bg" },
       (ev) => {
         if (ev.type === "phase") {
           document.getElementById("workflowPhaseTitle").textContent = ev.title;
@@ -1162,7 +1162,8 @@ async function sendChatPrompt(userText) {
       "/api/chat",
       {
         messages: state.chatHistory,
-        active_analysis: state.activeAnalysis,
+          active_analysis: state.activeAnalysis,
+          language: window.I18n?.locale || "bg",
       },
       (ev) => {
         if (ev.type === "chat_chunk") {
@@ -1511,3 +1512,6 @@ function bindEvents() {
 }
 
 document.addEventListener("DOMContentLoaded", initApp);
+window.addEventListener("localechange", () => {
+  if (state?.activeView) switchView(state.activeView);
+});

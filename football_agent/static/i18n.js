@@ -1,0 +1,224 @@
+/* Bulgarian-first locale layer for the Quant Football Agent. */
+(() => {
+  const english = {
+    "КВАНТОВ +EV АГЕНТ": "QUANT +EV AGENT",
+    "SKILL.MD • API-Football • €": "SKILL.MD • API-Football • €",
+    "Основно меню": "Main menu",
+    "ОСНОВЕН РАБОТЕН ПРОЦЕС": "CORE WORKFLOW",
+    "Табло за Анализ": "Analysis Dashboard",
+    "Мачове на Живо": "Live Matches",
+    "НА ЖИВО": "LIVE",
+    "Агентен Чат Бокс": "Agent Chat Box",
+    "Groq ИИ": "Groq AI",
+    "КВАНТОВИ ИНСТРУМЕНТИ": "QUANT TOOLS",
+    "Квантов Калкулатор": "Quant Calculator",
+    "Вграден Skill Файл": "Embedded Skill File",
+    "Архив на Анализите": "Analysis Archive",
+    "Настройки & Ключове": "Settings & Keys",
+    "Запази на Начален Екран": "Save to Home Screen",
+    "Groq API: Активен": "Groq API: Active",
+    "API-Football: Активен": "API-Football: Active",
+    "Мачове на живо • v3 API": "Live matches • v3 API",
+    "Отвори меню": "Open menu",
+    "Затвори менюто": "Close menu",
+    "Табло за Количествен Анализ на Футболни Пазари (+EV)": "Football Market Quantitative Analysis Dashboard (+EV)",
+    "Работен процес SKILL.MD • Данни и емблеми в реално време от API-Football • Валута: Евро (€)": "SKILL.MD workflow • Real-time data and crests from API-Football • Currency: Euro (€)",
+    "Банка": "Bankroll",
+    "Банка в Евро": "Bankroll in Euro",
+    "Запази като уеб приложение на Начален екран": "Save as a web app on the Home Screen",
+    "Чат ИИ": "AI Chat",
+    "ИНТЕГРИРАН ПРОЦЕС • SKILL.MD + API-FOOTBALL НА ЖИВО": "INTEGRATED WORKFLOW • SKILL.MD + LIVE API-FOOTBALL",
+    "Изследване на футболен мач и откриване на +EV пазарни неефективности": "Research a football match and discover +EV market inefficiencies",
+    "+ Собствени коефициенти": "+ Custom odds",
+    "Въведете мач (напр. Германия – Нидерландия, Арсенал – Дортмунд, Левски – ЦСКА)...": "Enter a match (e.g. Germany – Netherlands, Arsenal – Dortmund, Levski – CSKA)...",
+    "Стартирай +EV Анализ": "Start +EV Analysis",
+    "НА ЖИВО В МОМЕНТА:": "LIVE NOW:",
+    "Всички на живо →": "All live →",
+    "Зареждане на мачовете на живо с емблеми...": "Loading live matches with crests...",
+    "Предстоящи дербита:": "Upcoming fixtures:",
+    "Изпълнение на работния процес от SKILL.MD...": "Running the SKILL.MD workflow...",
+    "API-Football & Данни": "API-Football & Data",
+    "Състави, съдия, време, коеф.": "Lineups, referee, weather, odds",
+    "Квантов Модел": "Quant Model",
+    "Шин, Дъчинг, Диксън–Коулс": "Shin, dutching, Dixon–Coles",
+    "Пазарен Одит": "Market Audit",
+    "Свръхкомпресия и голлинии": "Compression and goal lines",
+    "Български Доклад": "Bulgarian Report",
+    "English Report": "English Report",
+    "Шаблон Секция 3 & 1/4 Кели (€)": "Section 3 template & 1/4 Kelly (€)",
+    "Официални Емблеми, Състави & In-Play": "Official crests, lineups & In-Play",
+    "Премахване на Маржа & Голова Матрица": "Margin Removal & Goal Matrix",
+    "Одит на Пазарни Неефективности": "Market Inefficiency Audit",
+    "Български Доклад + 1/4 Кели в Евро (€)": "Bulgarian Report + 1/4 Kelly in Euro (€)",
+    "Български Доклад (SKILL.MD)": "Bulgarian Report (SKILL.MD)",
+    "Квантови Матрици (Шин & xG)": "Quant Matrices (Shin & xG)",
+    "Пазарни Грешки & Чеклист": "Market Errors & Checklist",
+    "Копирай": "Copy",
+    "Изтегли (.md)": "Download (.md)",
+    "Дискутирай в Чата": "Discuss in Chat",
+    "Матрица на точните резултати (Диксън–Коулс, ρ = -0.09)": "Exact Score Matrix (Dixon–Coles, ρ = -0.09)",
+    "Синтетични коефициенти и Дъчинг одит": "Synthetic Odds & Dutching Audit",
+    "Детайлна таблица по модела на Шин (Премахване на маржа и z-параметър)": "Detailed Shin Model Table (Margin Removal and z-Parameter)",
+    "Контролен списък за качество на верификацията (Секция 4 от SKILL.MD)": "Verification Quality Checklist (Section 4 of SKILL.MD)",
+    "Център за Мачове на Живо (API-Football.com)": "Live Match Center (API-Football.com)",
+    "Емблеми, резултати, статистика, официални стартови състави и In-Play коефициенти": "Crests, scores, statistics, official lineups and In-Play odds",
+    "Търси отбор или турнир...": "Search team or competition...",
+    "Филтрирай мачове на живо": "Filter live matches",
+    "API квота: Активна": "API quota: Active",
+    "↻ Обнови на живо": "↻ Refresh live",
+    "Детайли за мача на живо": "Live match details",
+    "+EV Доклад (SKILL.MD)": "+EV Report (SKILL.MD)",
+    "Затвори ✕": "Close ✕",
+    "Интерактивен Чат с +EV Футболния Агент (Groq ИИ)": "Interactive Chat with the +EV Football Agent (Groq AI)",
+    "Пълен Доклад за Мач": "Full Match Report",
+    "Изчисти": "Clear",
+    "Изпрати": "Send",
+    "Най-добър +EV и 1/4 Кели (€)": "Best +EV & 1/4 Kelly (€)",
+    "Синтетичен дъчинг 1X / X2": "Synthetic dutching 1X / X2",
+    "Време и съдия": "Weather & referee",
+    "Анализ: Арсенал – Борусия Дортмунд": "Analyze: Arsenal – Borussia Dortmund",
+    "Входни пазарни и моделни параметри": "Market and model inputs",
+    "Резултати от квантовата оценка": "Quant assessment results",
+    "Изчисли квантови показатели (€)": "Calculate quant metrics (€)",
+    "Спецификация на Агентния Скил (football-betting-market-analysis)": "Agent Skill Specification (football-betting-market-analysis)",
+    "Запазени проучвания и +EV доклади": "Saved research and +EV reports",
+    "Конфигурация на интегрираните API ключове (Groq & API-Football)": "Integrated API Keys (Groq & API-Football)",
+    "Запази настройките": "Save settings",
+    "Тествай Groq API": "Test Groq API",
+    "Провери API-Football квота": "Check API-Football quota",
+    "PWA Приложение & Архитектура в Реално Време": "PWA App & Real-time Architecture",
+    "Бърз Чат с +EV Агента": "Quick Chat with +EV Agent",
+    "Затвори панела": "Close panel",
+    "Въпрос или мач на български...": "Question or match in Bulgarian...",
+    "Калкулатор": "Calculator",
+    "Меню": "Menu",
+    "Запази като Приложение (PWA)": "Save as App (PWA)",
+    "Разбрах": "Got it",
+    "Инсталирай сега с 1 клик": "Install now with 1 click",
+    "Затвори": "Close",
+    "English": "English",
+    "Български": "Bulgarian",
+    "Език": "Language",
+  };
+
+  const replacements = [
+    ["НА ЖИВО", "LIVE"],
+    ["Модел:", "Model:"],
+    ["заявки", "requests"],
+    ["01 • API-FOOTBALL НА ЖИВО", "01 • LIVE API-FOOTBALL"],
+    ["02 • ШИН & ДИКСЪН–КОУЛС", "02 • SHIN & DIXON–COLES"],
+    ["03 • СИНТЕТИЧЕН ДЪЧИНГ", "03 • SYNTHETIC DUTCHING"],
+    ["04 • GROQ 120B & ЕВРО (€)", "04 • GROQ 120B & EURO (€)"],
+    ["Директна връзка с", "Direct connection to"],
+    ["за клубни и национални емблеми, текущ резултат, стартови 11, съдия и реални линии от", "for club and national crests, current score, starting XI, referee and real lines from"],
+    ["Числен солвър по модела на Шин", "Numerical solver based on the Shin model"],
+    ["Откриване на ценови разлики между готови производни пазари", "Finding price differences between ready-made derivative markets"],
+    ["Пълен доклад по задължителния български шаблон", "Full report using the mandatory Bulgarian template"],
+    ["Зареждане на мачовете на живо от API-Football...", "Loading live matches from API-Football..."],
+    ["В момента няма активни срещи на живо.", "There are no active live matches right now."],
+    ["Няма намерени мачове на живо по зададения филтър.", "No live matches found for this filter."],
+    ["Статистика & Състави", "Statistics & Lineups"],
+    ["Грешка при зареждане на мачовете на живо", "Error loading live matches"],
+    ["Извличане на емблеми, статистика, официални стартови състави и коефициенти...", "Loading crests, statistics, official lineups and odds..."],
+    ["Няма детайлни данни за този мач.", "No detailed data is available for this match."],
+    ["Официалните стартови състави все още не са публикувани.", "Official starting lineups have not been published yet."],
+    ["Топ +EV Препоръка", "Top +EV Recommendation"],
+    ["Препоръчителен 1/4 Кели Залог (€)", "Recommended 1/4 Kelly Stake (€)"],
+    ["Вероятности по Блендиран Модел", "Blended Model Probabilities"],
+    ["Пазарни Грешки", "Market Errors"],
+    ["Открийте първата +EV възможност", "Discover the first +EV opportunity"],
+    ["Все още няма запазени анализи.", "No saved analyses yet."],
+    ["Отвори доклада", "Open report"],
+    ["Изтрий", "Delete"],
+    ["Проверка на конкретен залог", "Check a specific bet"],
+    ["Грешка при свързване", "Connection error"],
+    ["Грешка при анализа", "Analysis error"],
+    ["Активен контекст:", "Active context:"],
+    ["Квота днес:", "Today's quota:"],
+    ["Оставащи заявки днес:", "Requests remaining today:"],
+    ["Стартиране на работен процес", "Starting workflow"],
+    ["е изчислен.", "has been calculated."],
+    ["завърши успешно!", "completed successfully!"],
+    ["Верификацията по Секция 4 на SKILL.MD премина успешно.", "Section 4 verification passed successfully."],
+    ["План:", "Plan:"],
+    ["Активен модел:", "Active model:"],
+    ["Настройките са запазени успешно!", "Settings saved successfully!"],
+    ["Тестване на връзката с Groq API...", "Testing Groq API connection..."],
+    ["Проверка на статуса и дневната квота в API-Football.com...", "Checking API-Football.com status and daily quota..."],
+  ];
+
+  const attributes = ["placeholder", "aria-label", "title"];
+  const original = new WeakMap();
+  let locale = localStorage.getItem("football-agent-locale") || "bg";
+
+  function mapText(value) {
+    const trimmed = String(value || "").trim();
+    if (!trimmed) return value;
+    if (locale === "bg") return value;
+    if (english[trimmed]) return value.replace(trimmed, english[trimmed]);
+    let next = value;
+    replacements.forEach(([bg, en]) => { next = next.split(bg).join(en); });
+    return next;
+  }
+
+  function translate(root = document) {
+    if (!root) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach((node) => {
+      if (!original.has(node)) original.set(node, node.nodeValue);
+      const source = original.get(node);
+      node.nodeValue = locale === "bg" ? source : mapText(source);
+    });
+    root.querySelectorAll?.(attributes.map((a) => `[${a}]`).join(",")).forEach((el) => {
+      attributes.forEach((attr) => {
+        if (!el.hasAttribute(attr)) return;
+        const key = `${attr}:${el.getAttribute(attr)}`;
+        if (!el.dataset.bgI18n) el.dataset.bgI18n = el.getAttribute(attr);
+        const source = el.dataset.bgI18n;
+        el.setAttribute(attr, locale === "bg" ? source : mapText(source));
+      });
+    });
+  }
+
+  function injectControl() {
+    const target = document.querySelector(".topbar-right");
+    if (!target || document.getElementById("languageSwitcher")) return;
+    const wrap = document.createElement("div");
+    wrap.className = "language-switcher";
+    wrap.id = "languageSwitcher";
+    wrap.setAttribute("aria-label", "Език / Language");
+    wrap.innerHTML = `<span class="language-label">Език</span><button type="button" data-locale="bg">БГ</button><button type="button" data-locale="en">EN</button>`;
+    target.insertBefore(wrap, target.firstChild);
+    wrap.querySelectorAll("button").forEach((btn) => btn.addEventListener("click", () => setLanguage(btn.dataset.locale)));
+  }
+
+  function updateControl() {
+    document.querySelectorAll("#languageSwitcher button").forEach((btn) => btn.classList.toggle("active", btn.dataset.locale === locale));
+    document.documentElement.lang = locale === "bg" ? "bg" : "en";
+    const title = document.querySelector("title");
+    if (title) title.textContent = locale === "bg" ? "Квантов +EV Футболен Агент • SKILL.MD & API-Football" : "Quant +EV Football Agent • SKILL.MD & API-Football";
+  }
+
+  function setLanguage(next) {
+    locale = next === "en" ? "en" : "bg";
+    localStorage.setItem("football-agent-locale", locale);
+    translate(document.body);
+    updateControl();
+    window.dispatchEvent(new CustomEvent("localechange", { detail: { locale } }));
+  }
+
+  function init() {
+    injectControl();
+    translate(document.body);
+    updateControl();
+    const observer = new MutationObserver((records) => records.forEach((record) => record.addedNodes.forEach((node) => {
+      if (node.nodeType === Node.ELEMENT_NODE) translate(node);
+    })));
+    observer.observe(document.body, { childList: true, subtree: true });
+  }
+
+  window.I18n = { get locale() { return locale; }, t: mapText, setLanguage, init, translate };
+  document.addEventListener("DOMContentLoaded", init, { once: true });
+})();

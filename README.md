@@ -8,6 +8,12 @@ reports, and wraps both in an installable PWA.
 The backend is a single Python 3 `aiohttp` process that serves the static frontend and its
 JSON / Server-Sent-Events API. There is no separate web server and no build step.
 
+The product language is **Bulgarian by default**. The top-bar `БГ / EN` switch persists the
+user's choice in local storage and translates the navigation, controls, statuses, forms,
+empty states and generated UI labels without duplicating the application. When English is
+selected, chat requests also carry `language: "en"` so Groq answers in English; Bulgarian
+remains the default chat/report language and all football names, odds and currency stay intact.
+
 ## Architecture
 
 ```

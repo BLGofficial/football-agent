@@ -448,6 +448,7 @@ async def handle_chat_sse(request: web.Request) -> web.StreamResponse:
     body = await request.json()
     messages = body.get("messages") or []
     active_analysis = body.get("active_analysis")
+    language = body.get("language") if body.get("language") in {"bg", "en"} else "bg"
 
     resp = web.StreamResponse(
         status=200,
@@ -466,7 +467,7 @@ async def handle_chat_sse(request: web.Request) -> web.StreamResponse:
         await resp.write(data_line.encode("utf-8"))
 
     try:
-        async for ev in run_agent_chat_stream(messages, active_analysis=active_analysis):
+        async for ev in run_agent_chat_stream(messages, active_analysis=active_analysis, language=language):
             await send_event(ev)
     except Exception as exc:
         await send_event({

@@ -907,6 +907,7 @@ async def run_skill_workflow_stream(
 async def run_agent_chat_stream(
     messages_history: List[Dict[str, str]],
     active_analysis: Optional[Dict[str, Any]] = None,
+    language: str = "bg",
 ) -> AsyncGenerator[Dict[str, Any], None]:
     """
     Bulgarian conversational +EV Sports Quant Chat Agent powered by Groq & SKILL.MD.
@@ -937,9 +938,15 @@ async def run_agent_chat_stream(
 }, ensure_ascii=False, separators=(',', ':'))}
 """
 
+    response_language = "English" if language == "en" else "Bulgarian"
+    language_instruction = (
+        "Отговаряй на английски език, като запазваш числата, формулите и футболните имена."
+        if language == "en"
+        else "Отговаряй винаги и единствено на български език."
+    )
     sys_prompt = f"""Ти си интерактивният Български Квантов Футболен Агент (+EV Анализатор), базиран на вградения скил `football-betting-market-analysis` (SKILL.MD).
 Текущо време в България: {now_sofia}.
-Отговаряй ВИНАГИ И ЕДИНСТВЕНО НА БЪЛГАРСКИ ЕЗИК. Единствената валута за банката и залозите е Евро (€) — никога не използвай български лев (лв.).
+Език на отговора: {response_language}. {language_instruction} Единствената валута за банката и залозите е Евро (€) — никога не използвай български лев (лв.).
 ВАЖНО ФОРМАТИРАНЕ: Не използвай суров LaTeX синтаксис като \\[ \\] или \\frac{{}}{{}} — записвай формулите чисто и четимо с обикновен текст/Unicode, например: `EV = (0.4637 × 2.15) − 1 = -0.30%` и `1/4 Кели = 0.25 × EV / (K − 1)`.
 Използвай методологията от SKILL.MD:
 - Марж = sum(1/K_i) − 1
