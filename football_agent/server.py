@@ -42,8 +42,10 @@ from state_sync import (
 BASE_DIR = Path(__file__).resolve().parent
 # Container logs are the only view of boot, cold starts and history mirroring.
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+# A presigned storage URL is a bearer credential for its validity window, so the
+# HTTP client's INFO lines stay out of the shared deployment log.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
-BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
 ICONS_DIR = STATIC_DIR / "icons"
 DATA_DIR = Path(os.environ.get("FOOTBALL_DATA_DIR") or (BASE_DIR / "data"))
