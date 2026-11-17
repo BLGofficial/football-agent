@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#070e1e" />
+  <meta name="description" content="Количествен +EV анализатор на футболни пазари по SKILL.MD с мачове на живо от API-Football, модел на Шин, Диксън–Коулс и Groq ИИ." />
+
+  <!-- PWA & Начален екран (iOS / Android / Desktop) -->
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Квантов +EV" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon-32.png" />
+
+  <title>Квантов +EV Футболен Агент • SKILL.MD &amp; API-Football</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <!-- Амбиентно светлинно платно за истински Glassmorphism ефект -->
+  <div class="ambient-canvas" aria-hidden="true">
+    <div class="ambient-orb orb-emerald"></div>
+    <div class="ambient-orb orb-cyan"></div>
+    <div class="ambient-orb orb-indigo"></div>
+  </div>
+
+  <!-- Затъмняващ фон при отворено мобилно меню -->
+  <div class="sidebar-backdrop hidden" id="sidebarBackdrop"></div>
+
+  <div class="app-shell">
+    <!-- Лява стъклена навигационна лента -->
+    <aside class="sidebar glass-surface" id="sidebar">
+      <div class="brand-header">
+        <div class="brand-logo">
+          <img src="/static/icons/favicon.svg" width="32" height="32" alt="Квантов +EV" />
+        </div>
+        <div class="brand-text">
+          <span class="brand-title">КВАНТОВ +EV АГЕНТ</span>
+          <span class="brand-subtitle">SKILL.MD • API-Football • €</span>
+        </div>
+        <button class="icon-close-btn mobile-only-close" id="closeSidebarMobileBtn" aria-label="Затвори менюто">✕</button>
+      </div>
+
+      <nav class="nav-menu" aria-label="Основно меню">
+        <div class="nav-section-label">ОСНОВЕН РАБОТЕН ПРОЦЕС</div>
+        <button class="nav-btn active" data-view="dashboard">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+          <span>Табло за Анализ</span>
+        </button>
+        <button class="nav-btn" data-view="live">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg>
+          <span>Мачове на Живо</span>
+          <span class="nav-live-pill" id="liveCountNavBadge">НА ЖИВО</span>
+        </button>
+        <button class="nav-btn" data-view="chat">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span>Агентен Чат Бокс</span>
+          <span class="nav-pill">Groq ИИ</span>
+        </button>
+
+        <div class="nav-section-label">КВАНТОВИ ИНСТРУМЕНТИ</div>
+        <button class="nav-btn" data-view="calculator">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="10" y2="10"/><line x1="14" y1="10" x2="16" y2="10"/><line x1="8" y1="14" x2="10" y2="14"/><line x1="14" y1="14" x2="16" y2="14"/><line x1="8" y1="18" x2="16" y2="18"/></svg>
+          <span>Квантов Калкулатор</span>
+        </button>
+        <button class="nav-btn" data-view="skill">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          <span>Вграден Skill Файл</span>
+        </button>
+        <button class="nav-btn" data-view="history">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span>Архив на Анализите</span>
+          <span class="nav-count" id="historyCountBadge">0</span>
+        </button>
+        <button class="nav-btn" data-view="settings">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>Настройки &amp; Ключове</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button type="button" class="pwa-sidebar-btn" id="sidebarInstallPwaBtn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3v12"/><polyline points="7 10 12 15 17 10"/><path d="M5 21h14"/></svg>
+          <span>Запази на Начален Екран</span>
+        </button>
+        <div class="api-status-card">
+          <div class="status-dot-row">
+            <span class="status-dot online" id="sidebarStatusDot"></span>
+            <span class="status-label" id="sidebarStatusText">Groq API: Активен</span>
+          </div>
+          <div class="status-meta" id="sidebarModelText">Модел: openai/gpt-oss-120b</div>
+          <div class="status-dot-row" style="margin-top:8px;">
+            <span class="status-dot online"></span>
+            <span class="status-label" id="sidebarAfStatusText">API-Football: Активен</span>
+          </div>
+          <div class="status-meta" id="sidebarAfQuotaText">Мачове на живо • v3 API</div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Основна работна зона -->
+    <main class="main-workspace">
+      <!-- Стъклена горна информационна лента -->
+      <header class="topbar glass-surface">
+        <div class="topbar-left">
+          <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Отвори меню">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <div class="topbar-titles">
+            <h1 class="page-heading" id="topbarTitle">Табло за Количествен Анализ на Футболни Пазари (+EV)</h1>
+            <p class="page-subheading" id="topbarSubtitle">Работен процес SKILL.MD • Данни и емблеми в реално време от API-Football • Валута: Евро (€)</p>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <div class="bankroll-quick-box" title="Размер на банката в Евро (€) за 1/4 Кели изчисления">
+            <span class="bankroll-label">Банка</span>
+            <input type="number" id="globalBankrollInput" value="1000" min="10" step="50" inputmode="decimal" aria-label="Банка в Евро" />
+            <span class="euro-badge">€</span>
+          </div>
+          <button type="button" class="pwa-top-btn" id="topInstallPwaBtn" title="Запази като уеб приложение на Начален екран">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M12 3v12"/><polyline points="7 10 12 15 17 10"/><path d="M5 21h14"/></svg>
+            <span class="hide-xs">PWA App</span>
+          </button>
+          <button type="button" class="quick-chat-toggle-btn" id="quickChatDrawerBtn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <span class="hide-sm">Чат ИИ</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- ИЗГЛЕД 1: ГЛАВНО ТАБЛО ЗА АНАЛИЗ НА МАЧ -->
+      <section class="view-panel active" id="view-dashboard">
+        <div class="search-hero-card glass-card">
+          <div class="search-hero-header">
+            <div>
+              <span class="eyebrow-tag">ИНТЕГРИРАН ПРОЦЕС • SKILL.MD + API-FOOTBALL НА ЖИВО</span>
+              <h2>Изследване на футболен мач и откриване на +EV пазарни неефективности</h2>
+            </div>
+            <button class="btn-secondary-sm" id="toggleCustomOddsBtn" type="button">
+              + Собствени коефициенти
+            </button>
+          </div>
+
+          <form id="matchAnalyzeForm" class="match-search-form">
+            <div class="match-input-wrapper">
+              <svg class="search-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input
+                type="text"
+                id="matchQueryInput"
+                placeholder="Въведете мач (напр. Германия – Нидерландия, Арсенал – Дортмунд, Левски – ЦСКА)..."
+                autocomplete="off"
+                required
+              />
+            </div>
+            <button type="submit" class="btn-primary-action" id="startAnalysisBtn">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              <span>Стартирай +EV Анализ</span>
+            </button>
+          </form>
+
+          <!-- Панел за ръчни букмейкърски коефициенти (по избор) -->
+          <div class="custom-odds-drawer hidden" id="customOddsDrawer">
+            <div class="custom-odds-note">
+              Ако разполагате с точни коефициенти от ваш фиш, въведете ги тук (ако оставите празно, агентът зарежда автоматично реалните линии от API-Football за Pinnacle, Betano, Bet365 и In-Play):
+            </div>
+            <div class="custom-odds-grid">
+              <div class="odds-group-box">
+                <label>Pinnacle (Остра линия 1 / X / 2)</label>
+                <div class="odds-triple">
+                  <input type="number" step="0.01" min="1.01" id="custPin1" placeholder="Коеф. 1" inputmode="decimal" />
+                  <input type="number" step="0.01" min="1.01" id="custPinX" placeholder="Коеф. X" inputmode="decimal" />
+                  <input type="number" step="0.01" min="1.01" id="custPin2" placeholder="Коеф. 2" inputmode="decimal" />
+                </div>
+              </div>
+              <div class="odds-group-box">
+                <label>Betano / Winbet (Локален 1 / X / 2)</label>
+                <div class="odds-triple">
+                  <input type="number" step="0.01" min="1.01" id="custLoc1" placeholder="Коеф. 1" inputmode="decimal" />
+                  <input type="number" step="0.01" min="1.01" id="custLocX" placeholder="Коеф. X" inputmode="decimal" />
+                  <input type="number" step="0.01" min="1.01" id="custLoc2" placeholder="Коеф. 2" inputmode="decimal" />
+                </div>
+              </div>
+              <div class="odds-group-box">
+                <label>Bet365 (Мек букмейкър 1 / X / 2)</label>
+                <div class="odds-triple">
+                  <input type="number" step="0.01" min="1.01" id="custSoft1" placeholder="Коеф. 1" inputmode="decimal" />
+                  <input type="number" step="0.01" min="1.01" id="custSoftX" placeholder="Коеф. X" inputmode="decimal" />
+                  <input type="number" step="0.01" min="1.01" id="custSoft2" placeholder="Коеф. 2" inputmode="decimal" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Лента с МАЧОВЕ НА ЖИВО и емблеми от API-Football.com -->
+          <div class="fixtures-strip live-strip-bar" id="dashboardLiveStrip">
+            <div class="strip-head-row">
+              <span class="live-indicator-label">
+                <span class="live-red-dot"></span>
+                НА ЖИВО В МОМЕНТА:
+              </span>
+              <button type="button" class="btn-link-live" id="openAllLiveBtn">Всички на живо →</button>
+            </div>
+            <div class="fixtures-chips" id="dashboardLiveChips">
+              <span class="loading-inline-text">Зареждане на мачовете на живо с емблеми...</span>
+            </div>
+          </div>
+
+          <!-- Бърз избор на предстоящи мачове с емблеми -->
+          <div class="fixtures-strip">
+            <span class="fixtures-label">Предстоящи дербита:</span>
+            <div class="fixtures-chips" id="upcomingFixturesChips">
+              <button type="button" class="fixture-chip" data-match="Дания – Норвегия">Дания – Норвегия</button>
+              <button type="button" class="fixture-chip" data-match="Уелс – Португалия">Уелс – Португалия</button>
+              <button type="button" class="fixture-chip" data-match="Арсенал – Борусия Дортмунд">Арсенал – Борусия Дортмунд</button>
+              <button type="button" class="fixture-chip" data-match="Левски – ЦСКА">Левски – ЦСКА</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Прогрес на работния процес в реално време (4-те стъпки от SKILL.MD) -->
+        <div class="workflow-stepper-card glass-card hidden" id="workflowProgressCard">
+          <div class="stepper-top">
+            <div class="stepper-status-title">
+              <span class="pulse-ring" id="workflowPulse"></span>
+              <strong id="workflowPhaseTitle">Изпълнение на работния процес от SKILL.MD...</strong>
+            </div>
+            <span class="stepper-badge" id="workflowElapsedBadge">0.0 сек.</span>
+          </div>
+          <div class="stepper-track">
+            <div class="step-node" id="stepNode1">
+              <span class="step-num">1</span>
+              <div class="step-info">
+                <strong>API-Football &amp; Данни</strong>
+                <small>Състави, съдия, време, коеф.</small>
+              </div>
+            </div>
+            <div class="step-node" id="stepNode2">
+              <span class="step-num">2</span>
+              <div class="step-info">
+                <strong>Квантов Модел</strong>
+                <small>Шин, Дъчинг, Диксън–Коулс</small>
+              </div>
+            </div>
+            <div class="step-node" id="stepNode3">
+              <span class="step-num">3</span>
+              <div class="step-info">
+                <strong>Пазарен Одит</strong>
+                <small>Свръхкомпресия и голлинии</small>
+              </div>
+            </div>
+            <div class="step-node" id="stepNode4">
+              <span class="step-num">4</span>
+              <div class="step-info">
+                <strong>Български Доклад</strong>
+                <small>Шаблон Секция 3 &amp; 1/4 Кели (€)</small>
+              </div>
+            </div>
+          </div>
+          <div class="workflow-logs" id="workflowLogsBox"></div>
+        </div>
+
+        <!-- Празно начално състояние -->
+        <div class="empty-welcome-grid" id="welcomeEmptyState">
+          <div class="welcome-feature-card glass-card">
+            <div class="wf-num">01 • API-FOOTBALL НА ЖИВО</div>
+            <h3>Официални Емблеми, Състави &amp; In-Play</h3>
+            <p>Директна връзка с <code>api-football.com</code> за клубни и национални емблеми, текущ резултат, стартови 11, съдия и реални линии от Pinnacle, Betano и Bet365.</p>
+          </div>
+          <div class="welcome-feature-card glass-card">
+            <div class="wf-num">02 • ШИН &amp; ДИКСЪН–КОУЛС</div>
+            <h3>Премахване на Маржа &amp; Голова Матрица</h3>
+            <p>Числен солвър по модела на Шин (отчитащ favorite-longshot bias) и бивариатна Поасонова матрица с нискорезултатна корекция ρ = -0.09.</p>
+          </div>
+          <div class="welcome-feature-card glass-card">
+            <div class="wf-num">03 • СИНТЕТИЧЕН ДЪЧИНГ</div>
+            <h3>Одит на Пазарни Неефективности</h3>
+            <p>Откриване на ценови разлики между готови производни пазари (Двоен шанс / DNB) и синтетични комбинации, както и кондиционирани In-Play вероятности.</p>
+          </div>
+          <div class="welcome-feature-card glass-card">
+            <div class="wf-num">04 • GROQ 120B &amp; ЕВРО (€)</div>
+            <h3>Български Доклад + 1/4 Кели в Евро (€)</h3>
+            <p>Пълен доклад по задължителния български шаблон от SKILL.MD с автоматично оразмеряване на залога в Евро (€) и 4-точкова верификация.</p>
+          </div>
+        </div>
+
+        <!-- РЕЗУЛТАТИ ОТ АНАЛИЗА -->
+        <div class="analysis-results-container hidden" id="analysisResultsContainer">
+          <!-- Табло на мача с големи официални емблеми на двата отбора -->
+          <div class="match-hero-banner glass-card" id="matchHeroBanner"></div>
+
+          <div class="kpi-cards-grid" id="kpiCardsGrid"></div>
+
+          <div class="result-subtabs-bar glass-card">
+            <div class="subtabs-left">
+              <button class="subtab-btn active" data-subtab="report">Български Доклад (SKILL.MD)</button>
+              <button class="subtab-btn" data-subtab="quant">Квантови Матрици (Шин &amp; xG)</button>
+              <button class="subtab-btn" data-subtab="audit">Пазарни Грешки &amp; Чеклист</button>
+            </div>
+            <div class="subtabs-actions">
+              <button class="btn-utility" id="copyReportBtn">Копирай</button>
+              <button class="btn-utility" id="downloadReportBtn">Изтегли (.md)</button>
+              <button class="btn-utility accent" id="askChatAboutMatchBtn">Дискутирай в Чата</button>
+            </div>
+          </div>
+
+          <div class="subtab-panel active" id="subtab-report">
+            <article class="markdown-report-card glass-card" id="reportMarkdownBody"></article>
+          </div>
+
+          <div class="subtab-panel" id="subtab-quant">
+            <div class="quant-two-col">
+              <div class="quant-panel-card glass-card">
+                <h3>Матрица на точните резултати (Диксън–Коулс, ρ = -0.09)</h3>
+                <p class="panel-desc" id="dcMatrixSubtitle">Вероятностно разпределение по блендирания модел за голове (0 до 5)</p>
+                <div class="dc-heatmap-wrap" id="dcHeatmapContainer"></div>
+              </div>
+              <div class="quant-panel-card glass-card">
+                <h3>Синтетични коефициенти и Дъчинг одит</h3>
+                <p class="panel-desc">Сравнение на готови производни линии срещу синтетична комбинация от най-добрите 1X2 коефициенти</p>
+                <div id="dutchingTableContainer"></div>
+              </div>
+            </div>
+            <div class="quant-panel-card glass-card mt-16">
+              <h3>Детайлна таблица по модела на Шин (Премахване на маржа и z-параметър)</h3>
+              <div id="shinDetailedContainer"></div>
+            </div>
+          </div>
+
+          <div class="subtab-panel" id="subtab-audit">
+            <div class="anomalies-grid" id="anomaliesCardsContainer"></div>
+            <div class="quant-panel-card glass-card mt-16">
+              <h3>Контролен списък за качество на верификацията (Секция 4 от SKILL.MD)</h3>
+              <div class="checklist-grid" id="verificationChecklistContainer"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ИЗГЛЕД 2: МАЧОВЕ НА ЖИВО ОТ API-FOOTBALL.COM -->
+      <section class="view-panel" id="view-live">
+        <div class="live-toolbar-card glass-card">
+          <div class="live-toolbar-left">
+            <span class="live-red-dot"></span>
+            <div>
+              <h2>Център за Мачове на Живо (API-Football.com)</h2>
+              <p class="panel-desc" style="margin-bottom:0;" id="liveUpdatedSubtitle">Емблеми, резултати, статистика, официални стартови състави и In-Play коефициенти</p>
+            </div>
+          </div>
+          <div class="live-toolbar-right">
+            <input
+              type="search"
+              id="liveFilterInput"
+              class="live-filter-input"
+              placeholder="Търси отбор или турнир..."
+              aria-label="Филтрирай мачове на живо"
+            />
+            <span class="quota-pill" id="liveQuotaBadge">API квота: Активна</span>
+            <button type="button" class="btn-primary-action btn-compact" id="refreshLiveBtn">
+              ↻ Обнови на живо
+            </button>
+          </div>
+        </div>
+
+        <!-- Детайлен Инспектор на Избран Мач на Живо -->
+        <div class="live-inspector-card glass-card hidden" id="liveMatchInspector">
+          <div class="inspector-header">
+            <h3 id="inspectorTitle">Детайли за мача на живо</h3>
+            <div class="inspector-header-btns">
+              <button type="button" class="btn-utility accent" id="inspectorRunSkillBtn">+EV Доклад (SKILL.MD)</button>
+              <button type="button" class="btn-utility" id="closeInspectorBtn">Затвори ✕</button>
+            </div>
+          </div>
+          <div id="inspectorBody"></div>
+        </div>
+
+        <!-- Решетка с всички мачове на живо -->
+        <div class="live-matches-grid" id="liveMatchesGrid">
+          <p class="loading-inline-text">Зареждане на мачовете на живо от API-Football...</p>
+        </div>
+      </section>
+
+      <!-- ИЗГЛЕД 3: ПЪЛНОЕКРАНЕН АГЕНТЕН ЧАТ БОКС -->
+      <section class="view-panel" id="view-chat">
+        <div class="chat-workspace-card glass-card">
+          <div class="chat-header-bar">
+            <div>
+              <h2>Интерактивен Чат с +EV Футболния Агент (Groq ИИ)</h2>
+              <p id="chatContextIndicator">Активен скил: football-betting-market-analysis • Валута: Евро (€) • 100% Български</p>
+            </div>
+            <div class="chat-header-actions">
+              <button class="btn-utility" id="runFullWorkflowFromChatBtn">Пълен Доклад за Мач</button>
+              <button class="btn-utility" id="clearChatBtn">Изчисти</button>
+            </div>
+          </div>
+
+          <div class="chat-messages-area" id="mainChatMessages">
+            <div class="chat-bubble assistant">
+              <div class="bubble-role">Квантов +EV Агент</div>
+              <div class="bubble-content">
+                Здравейте! Аз съм вашият **Количествен Анализатор на Футболни Пазари (+EV)** с интегриран работен процес от `SKILL.MD`, данни и емблеми в реално време от **API-Football.com** и оразмеряване на банката в **Евро (€)**.
+                <br><br>
+                Можете да:
+                <ul>
+                  <li>Изберете произволен **мач на живо** от менюто „Мачове на Живо“ или да напишете мач директно тук;</li>
+                  <li>Поискате преизчисление на **+EV и 1/4 Кели в Евро (€)** при конкретен букмейкърски или In-Play коефициент;</li>
+                  <li>Проверите **синтетичен дъчинг**, **азиатски голлинии** или **профил за картони и корнери**.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <div class="chat-quick-prompts">
+            <button type="button" class="prompt-pill" data-prompt="Кой е най-стойностният +EV залог от текущия мач и как се разпределя 1/4 Кели в Евро (€)?">Най-добър +EV и 1/4 Кели (€)</button>
+            <button type="button" class="prompt-pill" data-prompt="Покажи ми как да направя синтетичен дъчинг за Двоен шанс вместо готовия пазар.">Синтетичен дъчинг 1X / X2</button>
+            <button type="button" class="prompt-pill" data-prompt="Как метеорологичните условия и съдията влияят на линиите за голове и картони?">Време и съдия</button>
+            <button type="button" class="prompt-pill" data-match-run="Арсенал – Борусия Дортмунд">Анализ: Арсенал – Борусия Дортмунд</button>
+          </div>
+
+          <form id="mainChatForm" class="chat-input-bar">
+            <input
+              type="text"
+              id="mainChatInput"
+              placeholder="Напишете мач за изследване или задайте въпрос към +EV агента..."
+              autocomplete="off"
+              required
+            />
+            <button type="submit" class="btn-primary-action" id="mainChatSendBtn">Изпрати</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- ИЗГЛЕД 4: КВАНТОВ КАЛКУЛАТОР -->
+      <section class="view-panel" id="view-calculator">
+        <div class="calc-grid">
+          <div class="quant-panel-card glass-card">
+            <h3>Входни пазарни и моделни параметри</h3>
+            <p class="panel-desc">Тествайте произволни букмейкърски коефициенти и очаквани голове чрез математическото ядро от Стъпка 2 на SKILL.MD (в Евро €)</p>
+            <form id="quantCalcForm" class="calc-form">
+              <div class="calc-row-label">1X2 Букмейкърски коефициенти (за модел на Шин и Дъчинг)</div>
+              <div class="odds-triple">
+                <div><small>Коеф. 1</small><input type="number" step="0.01" id="calcK1" value="1.94" inputmode="decimal" /></div>
+                <div><small>Коеф. X</small><input type="number" step="0.01" id="calcKX" value="4.27" inputmode="decimal" /></div>
+                <div><small>Коеф. 2</small><input type="number" step="0.01" id="calcK2" value="3.52" inputmode="decimal" /></div>
+              </div>
+
+              <div class="calc-row-label">Очаквани голове λ (Бивариатен Поасон + Диксън–Коулс)</div>
+              <div class="odds-triple">
+                <div><small>λ Домакин</small><input type="number" step="0.05" id="calcLH" value="1.68" inputmode="decimal" /></div>
+                <div><small>λ Гост</small><input type="number" step="0.05" id="calcLA" value="1.24" inputmode="decimal" /></div>
+                <div><small>Корелация ρ</small><input type="number" step="0.01" id="calcRho" value="-0.09" inputmode="decimal" /></div>
+              </div>
+
+              <div class="calc-row-label">Проверка на конкретен залог за +EV и Четвърт-Кели (€)</div>
+              <div class="odds-triple">
+                <div><small>Моделна вер. (%)</small><input type="number" step="0.1" id="calcProb" value="51.5" inputmode="decimal" /></div>
+                <div><small>Наличен коеф.</small><input type="number" step="0.01" id="calcAvailOdds" value="2.06" inputmode="decimal" /></div>
+                <div><small>Готов 1X коеф.</small><input type="number" step="0.01" id="calcRetail1X" value="1.25" inputmode="decimal" /></div>
+              </div>
+
+              <button type="submit" class="btn-primary-action full-width mt-12">Изчисли квантови показатели (€)</button>
+            </form>
+          </div>
+
+          <div class="quant-panel-card glass-card" id="calcResultsPanel">
+            <h3>Резултати от квантовата оценка</h3>
+            <div id="calcOutputBody" class="calc-output-body">
+              Натиснете „Изчисли квантови показатели (€)“ за моментална оценка.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ИЗГЛЕД 5: ВГРАДЕН SKILL ФАЙЛ (SKILL.MD) -->
+      <section class="view-panel" id="view-skill">
+        <div class="quant-panel-card glass-card">
+          <div class="skill-banner-top">
+            <div>
+              <span class="eyebrow-tag">ИНТЕГРИРАНА СПЕЦИФИКАЦИЯ • Football Betting Market Analysis Skill.pdf</span>
+              <h2>Спецификация на Агентния Скил (football-betting-market-analysis)</h2>
+              <p class="panel-desc">Пълният работен процес, математически формули и задължителен български шаблон, по които работи уеб приложението.</p>
+            </div>
+            <span class="verified-pill">Активен &amp; Верифициран</span>
+          </div>
+          <article class="markdown-report-card glass-inner" id="skillMarkdownViewer"></article>
+        </div>
+      </section>
+
+      <!-- ИЗГЛЕД 6: АРХИВ НА АНАЛИЗИТЕ -->
+      <section class="view-panel" id="view-history">
+        <div class="quant-panel-card glass-card">
+          <h3>Запазени проучвания и +EV доклади</h3>
+          <p class="panel-desc">Всеки генериран анализ на мач се записва автоматично с официалните емблеми и разчети в Евро (€).</p>
+          <div id="historyListContainer" class="history-list-grid"></div>
+        </div>
+      </section>
+
+      <!-- ИЗГЛЕД 7: НАСТРОЙКИ & API КЛЮЧОВЕ -->
+      <section class="view-panel" id="view-settings">
+        <div class="calc-grid">
+          <div class="quant-panel-card glass-card">
+            <h3>Конфигурация на интегрираните API ключове (Groq &amp; API-Football)</h3>
+            <p class="panel-desc">Ключовете се зареждат от средата на сървъра (GROQ_API_KEY и APIFOOTBALL_KEY) и се потвърждават автоматично. Единствена системна валута: Евро (€).</p>
+            <form id="settingsForm" class="calc-form">
+              <div class="calc-row-label">1. Статус на Groq API (ИИ Моделиране и Български доклади)</div>
+              <div class="key-status-banner" id="settingsKeyStatus">Статусът се зарежда…</div>
+              <input type="password" id="settingsApiKeyInput" placeholder="Нов Groq API ключ (оставете празно за текущия)" />
+
+              <div class="calc-row-label">2. Статус на API-Football.com (Мачове на живо, Емблеми, Състави &amp; Коеф.)</div>
+              <div class="key-status-banner" id="settingsAfKeyStatus">Статусът се зарежда…</div>
+              <input type="password" id="settingsAfKeyInput" placeholder="Нов API-Football ключ (оставете празно за текущия)" />
+
+              <div class="calc-row-label">Банка по подразбиране в Евро (€)</div>
+              <div class="odds-triple">
+                <div><small>Банка (€)</small><input type="number" id="settingsBankrollInput" value="1000" min="10" inputmode="decimal" /></div>
+                <div><small>Валута</small><input type="text" value="Евро (€)" disabled /></div>
+                <div><small>Groq Модел</small><input type="text" value="openai/gpt-oss-120b" disabled /></div>
+              </div>
+
+              <div class="settings-btn-row mt-12">
+                <button type="submit" class="btn-primary-action">Запази настройките</button>
+                <button type="button" class="btn-utility" id="testGroqBtn">Тествай Groq API</button>
+                <button type="button" class="btn-utility accent" id="testAfBtn">Провери API-Football квота</button>
+              </div>
+              <div id="settingsFeedbackMsg" class="settings-feedback"></div>
+            </form>
+          </div>
+
+          <div class="quant-panel-card glass-card">
+            <h3>PWA Приложение &amp; Архитектура в Реално Време</h3>
+            <ul class="arch-list">
+              <li><strong>Инсталация на Начален екран (PWA):</strong> Пълна поддръжка за iOS (Safari „Добави към начален екран“), Android и Desktop като самостоятелно приложение на цял екран със Service Worker кеширане.</li>
+              <li><strong>Официални клубни и национални емблеми:</strong> Проксиран сървърен кеш (<code>/api/logo-proxy</code>) с мигновено зареждане от <code>API-Football</code> и <code>ESPN</code>.</li>
+              <li><strong>Квантово Ядро (<code>SKILL.MD</code>):</strong> Числен солвър на Шин, матрица на Диксън–Коулс (ρ = -0.09), синтетичен дъчинг и Четвърт-Кели оразмеряване изцяло в <strong>Евро (€)</strong>.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Страничен бърз чат панел (Drawer) -->
+    <aside class="quick-chat-drawer glass-surface hidden" id="quickChatDrawer">
+      <div class="drawer-header">
+        <div>
+          <strong>Бърз Чат с +EV Агента</strong>
+          <small id="drawerMatchBadge">Готов за въпроси и анализи (€)</small>
+        </div>
+        <button class="icon-close-btn" id="closeDrawerBtn" aria-label="Затвори панела">✕</button>
+      </div>
+      <div class="drawer-messages" id="drawerChatMessages">
+        <div class="chat-bubble assistant compact">
+          <div class="bubble-content">Напишете мач за изследване или попитайте за конкретен пазар, коефициент и +EV стойност в Евро (€)!</div>
+        </div>
+      </div>
+      <form id="drawerChatForm" class="drawer-input-row">
+        <input type="text" id="drawerChatInput" placeholder="Въпрос или мач на български..." required />
+        <button type="submit" class="btn-primary-sm" aria-label="Изпрати">➤</button>
+      </form>
+    </aside>
+  </div>
+
+  <!-- Мобилна долна стъклена навигация (Mobile-First Ergonomics) -->
+  <nav class="mobile-bottom-nav glass-surface" id="mobileBottomNav" aria-label="Мобилна навигация">
+    <button type="button" class="mob-nav-item active" data-mob-view="dashboard">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+      <span>Табло</span>
+    </button>
+    <button type="button" class="mob-nav-item" data-mob-view="live">
+      <span class="mob-icon-badge-wrap">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49"/></svg>
+        <span class="mob-live-badge" id="mobLiveBadge">•</span>
+      </span>
+      <span>На Живо</span>
+    </button>
+    <button type="button" class="mob-nav-item" data-mob-view="chat">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      <span>Чат ИИ</span>
+    </button>
+    <button type="button" class="mob-nav-item" data-mob-view="calculator">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="17" x2="16" y2="17"/></svg>
+      <span>Калкулатор</span>
+    </button>
+    <button type="button" class="mob-nav-item" id="mobMoreMenuBtn">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+      <span>Меню</span>
+    </button>
+  </nav>
+
+  <!-- Стъклен Модал за запазване на Начален Екран (PWA) -->
+  <div class="pwa-modal-backdrop hidden" id="pwaModalBackdrop">
+    <div class="pwa-modal-card glass-card" role="dialog" aria-modal="true" aria-labelledby="pwaModalTitle">
+      <div class="pwa-modal-top">
+        <div class="pwa-app-preview">
+          <img src="/static/icons/icon-192.png" width="52" height="52" alt="Квантов +EV икона" />
+          <div>
+            <h3 id="pwaModalTitle">Запази като Приложение (PWA)</h3>
+            <p>Стартирайте „Квантов +EV“ директно от Началния си екран на цял екран</p>
+          </div>
+        </div>
+        <button type="button" class="icon-close-btn" id="closePwaModalBtn" aria-label="Затвори">✕</button>
+      </div>
+      <div class="pwa-modal-body" id="pwaModalBody">
+        <div class="pwa-step-box">
+          <strong>За iPhone / iPad (Safari):</strong>
+          <ol>
+            <li>Натиснете бутона <strong>Споделяне (Share ↑)</strong> в долната или горната лента на Safari.</li>
+            <li>Изберете <strong>„Добави към начален екран“ (Add to Home Screen)</strong> и потвърдете с <strong>Добави</strong>.</li>
+          </ol>
+        </div>
+        <div class="pwa-step-box">
+          <strong>За Android (Chrome) и Компютър (Chrome / Edge):</strong>
+          <ol>
+            <li>Натиснете бутона по-долу (или менюто <strong>⋮</strong> на браузъра).</li>
+            <li>Изберете <strong>„Инсталиране на приложението“ (Install app / Add to Home screen)</strong>.</li>
+          </ol>
+        </div>
+      </div>
+      <div class="pwa-modal-actions">
+        <button type="button" class="btn-primary-action hidden" id="nativePwaPromptBtn">Инсталирай сега с 1 клик</button>
+        <button type="button" class="btn-utility" id="dismissPwaModalBtn">Разбрах</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

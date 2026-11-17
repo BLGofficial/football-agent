@@ -1,0 +1,20 @@
+# Secrets: keys are supplied through deployment environment variables
+football_agent/data/config.json
+.env
+.env.*
+!.env.example
+
+# Disposable runtime state (rebuilt from API-Football and the logo proxy)
+football_agent/data/apifootball_cache.json
+football_agent/data/logos_cache/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# Tooling
+node_modules/
+.DS_Store
