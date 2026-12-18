@@ -1,4 +1,4 @@
-/* Квантов +EV Футболен Агент — PWA Service Worker */
+/* D3VIG Football Analyzer — PWA Service Worker */
 const CACHE_SHELL = "quant-ev-shell-v4";
 const CACHE_ASSETS = "quant-ev-assets-v5";
 // v5: fonts moved from Inter to Sofia Sans; dropping v4 evicts the Inter files.

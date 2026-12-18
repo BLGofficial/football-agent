@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Квантов +EV Футболен Агент • SKILL.MD",
-  "short_name": "Квантов +EV",
+  "name": "D3VIG Football Analyzer",
+  "short_name": "D3VIG",
   "description": "Количествен анализ на футболни пазари (+EV), мачове на живо от API-Football, модел на Шин, Диксън–Коулс и Groq ИИ на български език.",
   "lang": "bg",
   "dir": "ltr",

@@ -23,8 +23,8 @@ from api_football import (
     get_apifootball_key,
 )
 from image_utils import shrink_crest
-from seo import normalize_view, public_origin, render_head_tokens, robots_txt, sitemap_xml
-from static_assets import REVALIDATE, asset_response, build_asset, cache_policy, load_asset, resolve_static
+from seo import SITE_NAME, normalize_view, public_origin, render_head_tokens, robots_txt, sitemap_xml
+from static_assets import REVALIDATE, asset_response, build_asset, cache_policy, load_asset, resolve_static, versioned_url
 from quant_engine import (
     shin_fair_probabilities,
     dixon_coles_projection,
@@ -188,12 +188,14 @@ def _rendered_index(origin: str, view: str):
     template = template_asset.body.decode("utf-8")
     refs = sorted({m.group(2) for m in ASSET_REF_RE.finditer(template)})
     versions = {rel: load_asset(STATIC_DIR / rel).version for rel in refs}
-    key = (origin, view, template_asset.version + "".join(versions[r] for r in refs))
+    # The share image is named by content hash too: link previews cache it by URL.
+    og_image = versioned_url(STATIC_DIR, "og-image.png")
+    key = (origin, view, template_asset.version + "".join(versions[r] for r in refs) + og_image)
     cached = _index_cache.get(key)
     if cached is not None:
         return cached
     doc = ASSET_REF_RE.sub(lambda m: f'{m.group(1)}/static/{m.group(2)}?v={versions[m.group(2)]}"', template)
-    asset = build_asset(render_head_tokens(doc, origin, view).encode("utf-8"), ".html")
+    asset = build_asset(render_head_tokens(doc, origin, view, og_image).encode("utf-8"), ".html")
     # Bounded: without PUBLIC_URL the origin comes from request headers.
     if len(_index_cache) > 64:
         _index_cache.clear()
@@ -321,7 +323,7 @@ async def handle_health(request: web.Request) -> web.Response:
     af_masked = mask_key(af_key)
     return json_response({
         "ok": True,
-        "service": "Квантов Футболен Агент +EV (SKILL.MD)",
+        "service": SITE_NAME,
         "model": cfg.get("model", "openai/gpt-oss-120b"),
         "masked_key": g_masked,
         "groq_configured": bool(g_key),

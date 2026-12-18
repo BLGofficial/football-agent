@@ -1,4 +1,4 @@
-/* Квантов +EV Футболен Агент • SKILL.MD & API-Football — PWA Клиентско приложение (100% Български • Евро €) */
+/* D3VIG Football Analyzer • SKILL.MD & API-Football — PWA Клиентско приложение (100% Български • Евро €) */
 
 const CURRENCY = "€";
 // The server gives the model only the last 8 messages (groq_agent.py, messages_history[-8:]);
@@ -1574,7 +1574,7 @@ function renderQuantSections(matchMeta, quant) {
 function appendChatMessage(containerEl, role, htmlContent, compact = false) {
   const bubble = document.createElement("div");
   bubble.className = `chat-bubble ${role}${compact ? " compact" : ""}`;
-  const roleLabel = role === "user" ? "Вие" : "Квантов +EV Агент";
+  const roleLabel = role === "user" ? "Вие" : "D3VIG";
   bubble.innerHTML = `
     <div class="bubble-role">${roleLabel}</div>
     <div class="bubble-content">${htmlContent}</div>
@@ -1926,7 +1926,7 @@ function bindEvents() {
     state.chatHistory = [];
     document.getElementById("mainChatMessages").innerHTML = `
       <div class="chat-bubble assistant">
-        <div class="bubble-role">Квантов +EV Агент</div>
+        <div class="bubble-role">D3VIG</div>
         <div class="bubble-content">Историята на чата е изчистена. Въведете нов мач за проучване или изберете среща на живо!</div>
       </div>
     `;

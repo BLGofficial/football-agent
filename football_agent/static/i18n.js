@@ -1,7 +1,6 @@
-/* Bulgarian-first locale layer for the Quant Football Agent. */
+/* Bulgarian-first locale layer for D3VIG Football Analyzer. */
 (() => {
   const english = {
-    "КВАНТОВ +EV АГЕНТ": "QUANT +EV AGENT",
     "SKILL.MD • API-Football • €": "SKILL.MD • API-Football • €",
     "Основно меню": "Main menu",
     "ОСНОВЕН РАБОТЕН ПРОЦЕС": "CORE WORKFLOW",
@@ -35,13 +34,13 @@
     "Groq ключът не е конфигуриран. Добавете GROQ_API_KEY или въведете ключ по-долу.": "Groq key is not configured. Set GROQ_API_KEY or enter a key below.",
     "API-Football ключът не е конфигуриран. Добавете APIFOOTBALL_KEY или въведете ключ по-долу.": "API-Football key is not configured. Set APIFOOTBALL_KEY or enter a key below.",
     // Tab titles (mirrors seo.py VIEW_SEO so the English UI gets English titles).
-    "Квантов +EV Футболен Агент — количествен анализ на футболни пазари": "Quant +EV Football Agent — quantitative football market analysis",
-    "Мачове на живо — резултати, състави и In-Play +EV анализ • Квантов +EV": "Live matches — scores, lineups and in-play +EV analysis • Quant +EV",
-    "Квантов калкулатор — +EV, модел на Шин, Диксън–Коулс и Кели • Квантов +EV": "Quant calculator — +EV, Shin model, Dixon–Coles and Kelly • Quant +EV",
-    "Методология SKILL.MD — количествен анализ на футболни пазари • Квантов +EV": "SKILL.MD methodology — quantitative football market analysis • Quant +EV",
-    "Агентен чат — ИИ консултант за футболни пазари • Квантов +EV": "Agent chat — AI advisor for football markets • Quant +EV",
-    "Архив на анализите — запазени +EV доклади • Квантов +EV": "Analysis archive — saved +EV reports • Quant +EV",
-    "Настройки и API ключове • Квантов +EV": "Settings and API keys • Quant +EV",
+    "D3VIG Football Analyzer — количествен анализ на футболни пазари": "D3VIG Football Analyzer — quantitative football market analysis",
+    "Мачове на живо — резултати, състави и In-Play +EV анализ • D3VIG": "Live matches — scores, lineups and in-play +EV analysis • D3VIG",
+    "Квантов калкулатор — +EV, модел на Шин, Диксън–Коулс и Кели • D3VIG": "Quant calculator — +EV, Shin model, Dixon–Coles and Kelly • D3VIG",
+    "Методология SKILL.MD — количествен анализ на футболни пазари • D3VIG": "SKILL.MD methodology — quantitative football market analysis • D3VIG",
+    "Агентен чат — ИИ консултант за футболни пазари • D3VIG": "Agent chat — AI advisor for football markets • D3VIG",
+    "Архив на анализите — запазени +EV доклади • D3VIG": "Analysis archive — saved +EV reports • D3VIG",
+    "Настройки и API ключове • D3VIG": "Settings and API keys • D3VIG",
     "Мачове на живо • v3 API": "Live matches • v3 API",
     "Отвори меню": "Open menu",
     "Затвори менюто": "Close menu",
@@ -95,7 +94,7 @@
     "Детайли за мача на живо": "Live match details",
     "+EV Доклад (SKILL.MD)": "+EV Report (SKILL.MD)",
     "Затвори ✕": "Close ✕",
-    "Интерактивен Чат с +EV Футболния Агент (Groq ИИ)": "Interactive Chat with the +EV Football Agent (Groq AI)",
+    "Интерактивен Чат с D3VIG (Groq ИИ)": "Interactive Chat with D3VIG (Groq AI)",
     "Пълен Доклад за Мач": "Full Match Report",
     "Изчисти": "Clear",
     "Изпрати": "Send",
@@ -115,7 +114,7 @@
     "Нужен за запазване и тест на ключовете": "Required to save and test keys",
     "Провери API-Football квота": "Check API-Football quota",
     "PWA Приложение & Архитектура в Реално Време": "PWA App & Real-time Architecture",
-    "Бърз Чат с +EV Агента": "Quick Chat with +EV Agent",
+    "Бърз Чат с D3VIG": "Quick Chat with D3VIG",
     "Затвори панела": "Close panel",
     "Въпрос или мач на български...": "Question or match in Bulgarian...",
     "Калкулатор": "Calculator",

@@ -13,13 +13,15 @@ from datetime import datetime, timezone
 
 from aiohttp import web
 
-SITE_NAME = "Квантов +EV Футболен Агент"
+SITE_NAME = "D3VIG Football Analyzer"
+# Home-screen label, iOS app title and the ending of every non-dashboard tab title.
+SHORT_NAME = "D3VIG"
 OG_IMAGE_PATH = "/static/og-image.png"
 
 # (title, description) per view. Bulgarian is the canonical product language.
 VIEW_SEO: dict[str, tuple[str, str]] = {
     "dashboard": (
-        "Квантов +EV Футболен Агент — количествен анализ на футболни пазари",
+        f"{SITE_NAME} — количествен анализ на футболни пазари",
         (
             "Намерете +EV залози с модел на Шин, Диксън–Коулс, синтетичен дъчинг и 1/4 Кели в евро. "
             "Мачове на живо, състави и коефициенти от API-Football и доклади на български от Groq ИИ."
@@ -78,7 +80,7 @@ def view_path(view: str) -> str:
 def document_title(view: str) -> str:
     """Tab title for a view: the dashboard carries the full product name."""
     title = VIEW_SEO[view][0]
-    return title if view == "dashboard" else f"{title} • Квантов +EV"
+    return title if view == "dashboard" else f"{title} • {SHORT_NAME}"
 
 
 def public_origin(request: web.Request) -> str:
@@ -105,30 +107,33 @@ def public_origin(request: web.Request) -> str:
     return f"{proto}://{host}"
 
 
-def render_head_tokens(template: str, origin: str, view: str) -> str:
+def render_head_tokens(template: str, origin: str, view: str, og_image_path: str = OG_IMAGE_PATH) -> str:
     """Fill the ``__SEO_*__`` placeholders of index.html for one view.
 
     Args:
         template: index.html source.
         origin: Absolute origin without a trailing slash.
         view: A key of :data:`VIEW_SEO`.
+        og_image_path: Root-relative URL of the share image. Link previews cache images
+            by URL, so callers pass a content-versioned one to get a changed image refetched.
     """
     description = VIEW_SEO[view][1]
     page_title = document_title(view)
     canonical_view = view if view in INDEXABLE_VIEWS else "dashboard"
     canonical = f"{origin}{view_path(canonical_view)}"
+    og_image = f"{origin}{og_image_path}"
     ld = {
         "@context": "https://schema.org",
         "@type": "WebApplication",
         "name": SITE_NAME,
-        "alternateName": "Quant +EV Football Agent",
+        "alternateName": SHORT_NAME,
         "url": f"{origin}/",
         "description": VIEW_SEO["dashboard"][1],
         "applicationCategory": "SportsApplication",
         "operatingSystem": "Any",
         "browserRequirements": "Requires JavaScript",
         "inLanguage": ["bg", "en"],
-        "image": f"{origin}{OG_IMAGE_PATH}",
+        "image": og_image,
     }
     # "</" would close the script element early; JSON allows the escaped form.
     ld_json = json.dumps(ld, ensure_ascii=False).replace("</", "<\\/")
@@ -138,7 +143,7 @@ def render_head_tokens(template: str, origin: str, view: str) -> str:
         "__SEO_TITLE__": html.escape(page_title),
         "__SEO_DESCRIPTION__": html.escape(description),
         "__SEO_CANONICAL__": html.escape(canonical),
-        "__SEO_ORIGIN__": html.escape(origin),
+        "__SEO_OG_IMAGE__": html.escape(og_image),
         "__SEO_JSONLD__": ld_json,
         "__SEO_VIEW_TITLES__": titles_json,
     }
