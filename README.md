@@ -22,6 +22,7 @@ JSON / Server-Sent Events API. Няма отделен уеб сървър и н
 .
 ├── Dockerfile                  # продукционен образ: инсталира зависимостите и стартира server.py
 ├── Dockerfile.vercel           # същият образ на порт 80 за Container Runtime на Vercel
+├── vercel.json                 # framework "container": Vercel пуска образа, не Python preset
 ├── app.config.ts               # метаданни за хостинг платформата (лого)
 ├── requirements.txt            # фиксирани зависимости за изпълнение
 ├── requirements-dev.txt        # pytest + pytest-aiohttp
@@ -182,11 +183,13 @@ docker run --rm -p 8000:8000 -e GROQ_API_KEY -e APIFOOTBALL_KEY football-agent
 
 ### Vercel
 
-Заради `requirements.txt` Vercel разпознава проекта като Python и търси ASGI/WSGI приложение, а
+Заради `requirements.txt` Vercel внася проекта с Python preset, който търси ASGI/WSGI приложение, а
 сървърът е aiohttp. Затова проектът се изпълнява в Container Runtime на Vercel (бета, изисква Fluid
-compute): файлът `Dockerfile.vercel` кара Vercel да изгради образа вместо Python preset-а. Образът е
-същият като `Dockerfile`, но слуша на порт 80, към който Vercel праща заявките по подразбиране, така
-че `PORT` не е нужен. `tests/test_dockerfiles.py` следи двата файла да се различават само по порта.
+compute). `vercel.json` задава `"framework": "container"` и отменя preset-а, записан в настройките
+на всеки свързан проект; без него сборката спира с `PYTHON_ENTRYPOINT_NOT_FOUND`. `Dockerfile.vercel`
+е образът за Vercel: същият като `Dockerfile`, но на порт 80, към който Vercel праща заявките по
+подразбиране, така че `PORT` не е нужен. `tests/test_dockerfiles.py` следи двата файла да се
+различават само по порта.
 
 - В **Settings → Environment Variables** задайте `GROQ_API_KEY`, по желание `APIFOOTBALL_KEY` и
   `ADMIN_TOKEN`, както и `PUBLIC_URL` с адреса на продукцията.
