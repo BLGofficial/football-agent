@@ -113,7 +113,7 @@ def cache_policy(rel: str, requested_version: str | None, asset: Asset) -> str:
 
     Only a URL carrying the current content hash may be cached forever; a stale
     ``?v=`` must revalidate so a deploy is never masked by an old immutable copy.
-    Fonts are versioned by file name (``inter-4.1-*.woff2``), icons rarely change.
+    Fonts are versioned by file name (``sofia-sans-*.<sha256[:8]>.woff2``), icons rarely change.
     """
     if requested_version and requested_version == asset.version:
         return IMMUTABLE

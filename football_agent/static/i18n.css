@@ -4,9 +4,9 @@
   align-items: center;
   gap: 4px;
   padding: 4px 5px 4px 9px;
-  border: 1px solid rgba(148, 187, 233, 0.22);
-  border-radius: 10px;
-  background: rgba(10, 20, 39, 0.72);
+  border: 1px solid var(--seam-strong);
+  border-radius: 11px;
+  background: rgba(0, 0, 0, 0.28);
   white-space: nowrap;
 }
 .language-label {
@@ -29,8 +29,8 @@
 }
 .language-switcher button:hover,
 .language-switcher button.active {
-  color: #06101d;
-  background: var(--accent-cyan);
+  color: var(--volt-ink);
+  background: var(--volt);
 }
 @media (max-width: 780px) {
   .language-switcher { padding-left: 5px; }

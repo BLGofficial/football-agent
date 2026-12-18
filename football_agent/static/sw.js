@@ -1,6 +1,7 @@
 /* Квантов +EV Футболен Агент — PWA Service Worker */
 const CACHE_SHELL = "quant-ev-shell-v4";
-const CACHE_ASSETS = "quant-ev-assets-v4";
+const CACHE_ASSETS = "quant-ev-assets-v5";
+// v5: fonts moved from Inter to Sofia Sans; dropping v4 evicts the Inter files.
 // v4: crests are now 128px WebP; dropping v3 evicts the old 500px PNGs.
 const CACHE_LOGOS = "quant-ev-logos-v4";
 
@@ -18,13 +19,20 @@ function isImmutableAsset(url) {
   return url.pathname.startsWith("/static/") && (url.searchParams.has("v") || url.pathname.startsWith("/static/fonts/"));
 }
 
-/** Collect the versioned asset URLs the current HTML references, so the shell works offline on first install. */
+/** Precache the versioned assets the current HTML references and the fonts they name, so the shell works offline on first install. */
 async function precacheVersionedAssets() {
   const html = await (await fetch("/", { cache: "no-cache" })).text();
   const urls = new Set(html.match(/\/static\/[^"'\s?]+\?v=[\w-]+/g) || []);
-  (html.match(/\/static\/fonts\/[^"'\s]+\.woff2/g) || []).forEach((u) => urls.add(u));
   const cache = await caches.open(CACHE_ASSETS);
   await cache.addAll([...urls]);
+  // Only some faces are preloaded in the HTML; the stylesheets name the rest, which offline needs too.
+  const fonts = new Set();
+  const scanFonts = (text) => (text.match(/\/static\/fonts\/[^"'\s)]+\.woff2/g) || []).forEach((u) => fonts.add(u));
+  scanFonts(html);
+  for (const u of urls) {
+    if (/\.css\?/.test(u)) scanFonts(await (await cache.match(u)).text());
+  }
+  await cache.addAll([...fonts]);
 }
 
 /** Drop older versions of the same file so the assets cache doesn't grow with every deploy. */
@@ -103,18 +111,22 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Network-first with offline cache fallback for app shell & read-only GET endpoints
+  // Network-first with offline cache fallback for app shell & read-only GET endpoints.
+  // "?refresh=1" variants share one cache entry so the offline cache cannot grow per click.
+  const cacheKey = url.searchParams.has("refresh")
+    ? new Request(url.origin + url.pathname, { headers: req.headers })
+    : req;
   event.respondWith(
     fetch(req)
       .then((netResp) => {
         if (netResp && netResp.status === 200) {
           const clone = netResp.clone();
-          caches.open(CACHE_SHELL).then((c) => c.put(req, clone));
+          caches.open(CACHE_SHELL).then((c) => c.put(cacheKey, clone));
         }
         return netResp;
       })
       .catch(async () => {
-        const cached = await caches.match(req);
+        const cached = await caches.match(cacheKey);
         if (cached) return cached;
         if (req.mode === "navigate") {
           return caches.match("/");
