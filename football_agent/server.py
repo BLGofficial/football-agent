@@ -351,6 +351,8 @@ async def handle_config_update(request: web.Request) -> web.Response:
     af_res = await apifootball_client.check_status()
     return json_response({
         **res,
+        # "ok" is the Groq check; "saved" says the settings themselves were stored.
+        "saved": True,
         "apifootball": af_res,
         "default_bankroll": cfg.get("default_bankroll", 1000.0),
         "currency": "€",

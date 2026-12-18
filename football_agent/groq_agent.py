@@ -28,23 +28,38 @@ def load_skill_markdown() -> str:
 
 
 def get_config() -> Dict[str, Any]:
+    """Stored settings, with empty keys filled from the environment.
+
+    Stored values always win. An empty stored key is filled from GROQ_API_KEY / APIFOOTBALL_KEY
+    so a key added to the deployment later is picked up, but nothing saved is discarded: the
+    previous version rebuilt the whole file whenever the Groq key was empty, which silently
+    reset a bankroll or API-Football key saved without one.
+    """
     CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
     if CONFIG_PATH.exists():
         try:
             data = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
-            if data.get("groq_api_key"):
-                changed = False
-                if not data.get("apifootball_key"):
-                    data["apifootball_key"] = DEFAULT_APIFOOTBALL_KEY
-                    changed = True
-                if data.get("currency") != "€":
-                    data["currency"] = "€"
-                    changed = True
-                if changed:
-                    CONFIG_PATH.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-                return data
         except Exception:
-            pass
+            data = None
+        if isinstance(data, dict):
+            fills = {
+                "groq_api_key": os.environ.get("GROQ_API_KEY", DEFAULT_GROQ_API_KEY),
+                "apifootball_key": os.environ.get("APIFOOTBALL_KEY", DEFAULT_APIFOOTBALL_KEY),
+                "model": DEFAULT_GROQ_MODEL,
+                "default_bankroll": 1000.0,
+                "currency": "€",
+            }
+            changed = False
+            for k, v in fills.items():
+                if not data.get(k) and v:
+                    data[k] = v
+                    changed = True
+            if data.get("currency") != "€":
+                data["currency"] = "€"
+                changed = True
+            if changed:
+                CONFIG_PATH.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+            return data
     cfg = {
         "groq_api_key": os.environ.get("GROQ_API_KEY", DEFAULT_GROQ_API_KEY),
         "apifootball_key": os.environ.get("APIFOOTBALL_KEY", DEFAULT_APIFOOTBALL_KEY),
@@ -239,6 +254,9 @@ groq_client = GroqClient()
 
 async def test_groq_connection() -> Dict[str, Any]:
     cfg = get_config()
+    if not cfg.get("groq_api_key"):
+        # An empty key makes "Bearer " an illegal header and httpx raises; report the state instead.
+        return {"ok": False, "configured": False, "error": "Groq ключът не е конфигуриран."}
     headers = {
         "Authorization": f"Bearer {cfg['groq_api_key']}",
         "Content-Type": "application/json",
