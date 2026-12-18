@@ -3,8 +3,32 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <!-- SEO placeholders are filled per ?view= by server.py (seo.render_head_tokens). -->
+  <title>__SEO_TITLE__</title>
+  <meta name="description" content="__SEO_DESCRIPTION__" />
+  <link rel="canonical" href="__SEO_CANONICAL__" />
   <meta name="theme-color" content="#070e1e" />
-  <meta name="description" content="Количествен +EV анализатор на футболни пазари по SKILL.MD с мачове на живо от API-Football, модел на Шин, Диксън–Коулс и Groq ИИ." />
+  <meta name="color-scheme" content="dark" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+
+  <!-- Social link previews (Viber, Telegram, Facebook, X, Slack) -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Квантов +EV" />
+  <meta property="og:locale" content="bg_BG" />
+  <meta property="og:locale:alternate" content="en_US" />
+  <meta property="og:title" content="__SEO_TITLE__" />
+  <meta property="og:description" content="__SEO_DESCRIPTION__" />
+  <meta property="og:url" content="__SEO_CANONICAL__" />
+  <meta property="og:image" content="__SEO_ORIGIN__/static/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Квантов +EV Футболен Агент — количествен анализ на футболни пазари" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="__SEO_TITLE__" />
+  <meta name="twitter:description" content="__SEO_DESCRIPTION__" />
+  <meta name="twitter:image" content="__SEO_ORIGIN__/static/og-image.png" />
+  <script type="application/ld+json">__SEO_JSONLD__</script>
+  <script type="application/json" id="viewTitles">__SEO_VIEW_TITLES__</script>
 
   <!-- PWA & Начален екран (iOS / Android / Desktop) -->
   <link rel="manifest" href="/manifest.webmanifest" />
@@ -16,7 +40,8 @@
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon-32.png" />
 
-  <title>Квантов +EV Футболен Агент • SKILL.MD &amp; API-Football</title>
+  <!-- Body text is Cyrillic; the Latin subset is discovered via CSS for digits and brand names. -->
+  <link rel="preload" href="/static/fonts/inter-5.3.2-cyrillic-wght.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="/static/styles.css" />
   <link rel="stylesheet" href="/static/i18n.css" />
 </head>
@@ -47,55 +72,62 @@
 
       <nav class="nav-menu" aria-label="Основно меню">
         <div class="nav-section-label">ОСНОВЕН РАБОТЕН ПРОЦЕС</div>
-        <button class="nav-btn active" data-view="dashboard">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+        <button class="nav-btn active" data-view="dashboard" aria-current="page">
+          <span class="nav-indicator" aria-hidden="true"></span>
+          <svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
           <span>Табло за Анализ</span>
         </button>
         <button class="nav-btn" data-view="live">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg>
+          <span class="nav-indicator" aria-hidden="true"></span>
+          <svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg>
           <span>Мачове на Живо</span>
           <span class="nav-live-pill" id="liveCountNavBadge">НА ЖИВО</span>
         </button>
         <button class="nav-btn" data-view="chat">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span class="nav-indicator" aria-hidden="true"></span>
+          <svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
           <span>Агентен Чат Бокс</span>
           <span class="nav-pill">Groq ИИ</span>
         </button>
 
         <div class="nav-section-label">КВАНТОВИ ИНСТРУМЕНТИ</div>
         <button class="nav-btn" data-view="calculator">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="10" y2="10"/><line x1="14" y1="10" x2="16" y2="10"/><line x1="8" y1="14" x2="10" y2="14"/><line x1="14" y1="14" x2="16" y2="14"/><line x1="8" y1="18" x2="16" y2="18"/></svg>
+          <span class="nav-indicator" aria-hidden="true"></span>
+          <svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="10" y2="10"/><line x1="14" y1="10" x2="16" y2="10"/><line x1="8" y1="14" x2="10" y2="14"/><line x1="14" y1="14" x2="16" y2="14"/><line x1="8" y1="18" x2="16" y2="18"/></svg>
           <span>Квантов Калкулатор</span>
         </button>
         <button class="nav-btn" data-view="skill">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          <span class="nav-indicator" aria-hidden="true"></span>
+          <svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
           <span>Вграден Skill Файл</span>
         </button>
         <button class="nav-btn" data-view="history">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span class="nav-indicator" aria-hidden="true"></span>
+          <svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
           <span>Архив на Анализите</span>
           <span class="nav-count" id="historyCountBadge">0</span>
         </button>
         <button class="nav-btn" data-view="settings">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span class="nav-indicator" aria-hidden="true"></span>
+          <svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           <span>Настройки &amp; Ключове</span>
         </button>
       </nav>
 
       <div class="sidebar-footer">
         <button type="button" class="pwa-sidebar-btn" id="sidebarInstallPwaBtn">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3v12"/><polyline points="7 10 12 15 17 10"/><path d="M5 21h14"/></svg>
+          <svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3v12"/><polyline points="7 10 12 15 17 10"/><path d="M5 21h14"/></svg>
           <span>Запази на Начален Екран</span>
         </button>
         <div class="api-status-card">
           <div class="status-dot-row">
-            <span class="status-dot online" id="sidebarStatusDot"></span>
-            <span class="status-label" id="sidebarStatusText">Groq API: Активен</span>
+            <span class="status-dot" id="sidebarStatusDot"></span>
+            <span class="status-label" id="sidebarStatusText">Groq API: Проверка…</span>
           </div>
           <div class="status-meta" id="sidebarModelText">Модел: openai/gpt-oss-120b</div>
           <div class="status-dot-row" style="margin-top:8px;">
-            <span class="status-dot online"></span>
-            <span class="status-label" id="sidebarAfStatusText">API-Football: Активен</span>
+            <span class="status-dot" id="sidebarAfStatusDot"></span>
+            <span class="status-label" id="sidebarAfStatusText">API-Football: Проверка…</span>
           </div>
           <div class="status-meta" id="sidebarAfQuotaText">Мачове на живо • v3 API</div>
         </div>
@@ -108,7 +140,7 @@
       <header class="topbar glass-surface">
         <div class="topbar-left">
           <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Отвори меню">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+            <svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
           </button>
           <div class="topbar-titles">
             <h1 class="page-heading" id="topbarTitle">Табло за Количествен Анализ на Футболни Пазари (+EV)</h1>
@@ -122,18 +154,18 @@
             <span class="euro-badge">€</span>
           </div>
           <button type="button" class="pwa-top-btn" id="topInstallPwaBtn" title="Запази като уеб приложение на Начален екран">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M12 3v12"/><polyline points="7 10 12 15 17 10"/><path d="M5 21h14"/></svg>
+            <svg aria-hidden="true" focusable="false" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M12 3v12"/><polyline points="7 10 12 15 17 10"/><path d="M5 21h14"/></svg>
             <span class="hide-xs">PWA App</span>
           </button>
-          <button type="button" class="quick-chat-toggle-btn" id="quickChatDrawerBtn">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <button type="button" class="quick-chat-toggle-btn" id="quickChatDrawerBtn" aria-label="Чат ИИ" aria-controls="quickChatDrawer" aria-expanded="false">
+            <svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
             <span class="hide-sm">Чат ИИ</span>
           </button>
         </div>
       </header>
 
       <!-- ИЗГЛЕД 1: ГЛАВНО ТАБЛО ЗА АНАЛИЗ НА МАЧ -->
-      <section class="view-panel active" id="view-dashboard">
+      <section class="view-panel active" id="view-dashboard" tabindex="-1">
         <div class="search-hero-card glass-card">
           <div class="search-hero-header">
             <div>
@@ -147,7 +179,7 @@
 
           <form id="matchAnalyzeForm" class="match-search-form">
             <div class="match-input-wrapper">
-              <svg class="search-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <svg aria-hidden="true" focusable="false" class="search-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
               <input
                 type="text"
                 id="matchQueryInput"
@@ -157,7 +189,7 @@
               />
             </div>
             <button type="submit" class="btn-primary-action" id="startAnalysisBtn">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              <svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><polygon points="5 3 19 12 5 21 5 3"/></svg>
               <span>Стартирай +EV Анализ</span>
             </button>
           </form>
@@ -204,8 +236,11 @@
               </span>
               <button type="button" class="btn-link-live" id="openAllLiveBtn">Всички на живо →</button>
             </div>
-            <div class="fixtures-chips" id="dashboardLiveChips">
-              <span class="loading-inline-text">Зареждане на мачовете на живо с емблеми...</span>
+            <div class="fixtures-chips" id="dashboardLiveChips" aria-busy="true">
+              <span class="sr-only">Зареждане на мачовете на живо с емблеми...</span>
+              <span class="skeleton skeleton-chip" aria-hidden="true"></span>
+              <span class="skeleton skeleton-chip" aria-hidden="true"></span>
+              <span class="skeleton skeleton-chip" aria-hidden="true"></span>
             </div>
           </div>
 
@@ -341,7 +376,7 @@
       </section>
 
       <!-- ИЗГЛЕД 2: МАЧОВЕ НА ЖИВО ОТ API-FOOTBALL.COM -->
-      <section class="view-panel" id="view-live">
+      <section class="view-panel" id="view-live" tabindex="-1">
         <div class="live-toolbar-card glass-card">
           <div class="live-toolbar-left">
             <span class="live-red-dot"></span>
@@ -358,7 +393,7 @@
               placeholder="Търси отбор или турнир..."
               aria-label="Филтрирай мачове на живо"
             />
-            <span class="quota-pill" id="liveQuotaBadge">API квота: Активна</span>
+            <span class="quota-pill" id="liveQuotaBadge">API квота: Проверка…</span>
             <button type="button" class="btn-primary-action btn-compact" id="refreshLiveBtn">
               ↻ Обнови на живо
             </button>
@@ -378,13 +413,17 @@
         </div>
 
         <!-- Решетка с всички мачове на живо -->
-        <div class="live-matches-grid" id="liveMatchesGrid">
-          <p class="loading-inline-text">Зареждане на мачовете на живо от API-Football...</p>
+        <div class="live-matches-grid" id="liveMatchesGrid" aria-busy="true">
+          <p class="sr-only">Зареждане на мачовете на живо от API-Football...</p>
+          <div class="skeleton skeleton-card" aria-hidden="true"></div>
+          <div class="skeleton skeleton-card" aria-hidden="true"></div>
+          <div class="skeleton skeleton-card" aria-hidden="true"></div>
+          <div class="skeleton skeleton-card" aria-hidden="true"></div>
         </div>
       </section>
 
       <!-- ИЗГЛЕД 3: ПЪЛНОЕКРАНЕН АГЕНТЕН ЧАТ БОКС -->
-      <section class="view-panel" id="view-chat">
+      <section class="view-panel" id="view-chat" tabindex="-1">
         <div class="chat-workspace-card glass-card">
           <div class="chat-header-bar">
             <div>
@@ -434,7 +473,7 @@
       </section>
 
       <!-- ИЗГЛЕД 4: КВАНТОВ КАЛКУЛАТОР -->
-      <section class="view-panel" id="view-calculator">
+      <section class="view-panel" id="view-calculator" tabindex="-1">
         <div class="calc-grid">
           <div class="quant-panel-card glass-card">
             <h3>Входни пазарни и моделни параметри</h3>
@@ -475,7 +514,7 @@
       </section>
 
       <!-- ИЗГЛЕД 5: ВГРАДЕН SKILL ФАЙЛ (SKILL.MD) -->
-      <section class="view-panel" id="view-skill">
+      <section class="view-panel" id="view-skill" tabindex="-1">
         <div class="quant-panel-card glass-card">
           <div class="skill-banner-top">
             <div>
@@ -490,16 +529,19 @@
       </section>
 
       <!-- ИЗГЛЕД 6: АРХИВ НА АНАЛИЗИТЕ -->
-      <section class="view-panel" id="view-history">
+      <section class="view-panel" id="view-history" tabindex="-1">
         <div class="quant-panel-card glass-card">
           <h3>Запазени проучвания и +EV доклади</h3>
           <p class="panel-desc">Всеки генериран анализ на мач се записва автоматично с официалните емблеми и разчети в Евро (€).</p>
-          <div id="historyListContainer" class="history-list-grid"></div>
+          <div id="historyListContainer" class="history-list-grid" aria-busy="true">
+            <div class="skeleton skeleton-history" aria-hidden="true"></div>
+            <div class="skeleton skeleton-history" aria-hidden="true"></div>
+          </div>
         </div>
       </section>
 
       <!-- ИЗГЛЕД 7: НАСТРОЙКИ & API КЛЮЧОВЕ -->
-      <section class="view-panel" id="view-settings">
+      <section class="view-panel" id="view-settings" tabindex="-1">
         <div class="calc-grid">
           <div class="quant-panel-card glass-card">
             <h3>Конфигурация на интегрираните API ключове (Groq &amp; API-Football)</h3>
@@ -564,27 +606,31 @@
 
   <!-- Мобилна долна стъклена навигация (Mobile-First Ergonomics) -->
   <nav class="mobile-bottom-nav glass-surface" id="mobileBottomNav" aria-label="Мобилна навигация">
-    <button type="button" class="mob-nav-item active" data-mob-view="dashboard">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+    <button type="button" class="mob-nav-item active" data-mob-view="dashboard" aria-current="page">
+      <span class="nav-indicator" aria-hidden="true"></span>
+      <svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
       <span>Табло</span>
     </button>
     <button type="button" class="mob-nav-item" data-mob-view="live">
+      <span class="nav-indicator" aria-hidden="true"></span>
       <span class="mob-icon-badge-wrap">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49"/></svg>
+        <svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49"/></svg>
         <span class="mob-live-badge" id="mobLiveBadge">•</span>
       </span>
       <span>На Живо</span>
     </button>
     <button type="button" class="mob-nav-item" data-mob-view="chat">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      <span class="nav-indicator" aria-hidden="true"></span>
+      <svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
       <span>Чат ИИ</span>
     </button>
     <button type="button" class="mob-nav-item" data-mob-view="calculator">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="17" x2="16" y2="17"/></svg>
+      <span class="nav-indicator" aria-hidden="true"></span>
+      <svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="17" x2="16" y2="17"/></svg>
       <span>Калкулатор</span>
     </button>
     <button type="button" class="mob-nav-item" id="mobMoreMenuBtn">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+      <svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
       <span>Меню</span>
     </button>
   </nav>
@@ -594,7 +640,7 @@
     <div class="pwa-modal-card glass-card" role="dialog" aria-modal="true" aria-labelledby="pwaModalTitle">
       <div class="pwa-modal-top">
         <div class="pwa-app-preview">
-          <img src="/static/icons/icon-192.png" width="52" height="52" alt="Квантов +EV икона" />
+          <img src="/static/icons/icon-192.png" width="52" height="52" alt="Квантов +EV икона" loading="lazy" decoding="async" />
           <div>
             <h3 id="pwaModalTitle">Запази като Приложение (PWA)</h3>
             <p>Стартирайте „Квантов +EV“ директно от Началния си екран на цял екран</p>

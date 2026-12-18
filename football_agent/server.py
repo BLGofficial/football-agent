@@ -1,8 +1,10 @@
 import asyncio
+import functools
 import hashlib
 import json
 import os
 import logging
+import re
 import time
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -17,7 +19,11 @@ from api_football import (
     apifootball_client,
     fetch_live_matches,
     fetch_fixture_deep_bundle,
+    get_apifootball_key,
 )
+from image_utils import shrink_crest
+from seo import normalize_view, public_origin, render_head_tokens, robots_txt, sitemap_xml
+from static_assets import REVALIDATE, asset_response, build_asset, cache_policy, load_asset, resolve_static
 from quant_engine import (
     shin_fair_probabilities,
     dixon_coles_projection,
@@ -64,6 +70,29 @@ ALLOWED_LOGO_HOSTS = {
     "crests.football-data.org",
     "upload.wikimedia.org",
 }
+# Bumped when the crest transform changes so stale disk entries are not reused.
+LOGO_CACHE_VERSION = "w128-webp"
+CREST_EXT_BY_TYPE = {
+    "image/webp": ".webp",
+    "image/png": ".png",
+    "image/svg+xml": ".svg",
+    "image/jpeg": ".jpg",
+    "image/gif": ".gif",
+}
+CREST_HEADERS = {
+    "Cache-Control": "public, max-age=604800, immutable",
+    # Proxied SVGs come from user-upload hosts; never let one run as a document here.
+    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+    "X-Content-Type-Options": "nosniff",
+}
+# Only CSS/JS get ?v= hashes: fonts are preloaded by the exact URL the CSS requests.
+ASSET_REF_RE = re.compile(r'((?:src|href)=")/static/([^"?#]+\.(?:css|js))"')
+_index_cache: Dict[Tuple[str, str, str], Any] = {}
+# Fields the history list needs; reports and quant tables load on demand.
+HISTORY_SUMMARY_META = ("home_team_bg", "away_team_bg", "competition_bg", "home_logo", "away_logo")
+
+# Cyrillic stays UTF-8 (2 bytes/char) instead of \uXXXX escapes (6 bytes/char).
+json_response = functools.partial(web.json_response, dumps=functools.partial(json.dumps, ensure_ascii=False))
 
 
 def load_history() -> List[Dict[str, Any]]:
@@ -101,7 +130,7 @@ async def cors_perf_and_iframe_middleware(request: web.Request, handler):
         except web.HTTPException as ex:
             resp = ex
         except Exception as exc:
-            resp = web.json_response(
+            resp = json_response(
                 {"ok": False, "error": f"Вътрешна сървърна грешка: {str(exc)}"},
                 status=500,
             )
@@ -116,31 +145,67 @@ async def cors_perf_and_iframe_middleware(request: web.Request, handler):
         isinstance(resp, web.Response)
         and "text/event-stream" not in ctype
         and not resp.compression
-        and any(t in ctype for t in ("json", "text/", "javascript", "svg", "manifest"))
+        # Precompressed static assets already carry Content-Encoding.
+        and "Content-Encoding" not in resp.headers
+        and resp.status != 304
+        and any(t in ctype for t in ("json", "text/", "javascript", "svg", "manifest", "xml"))
     ):
         resp.enable_compression()
 
     return resp
 
 
-async def handle_index(request: web.Request) -> web.FileResponse:
-    resp = web.FileResponse(STATIC_DIR / "index.html")
-    resp.headers["Cache-Control"] = "no-cache"
-    return resp
+def _rendered_index(origin: str, view: str):
+    """index.html with hashed asset URLs and the view's SEO head, gzipped once."""
+    template_asset = load_asset(STATIC_DIR / "index.html")
+    template = template_asset.body.decode("utf-8")
+    refs = sorted({m.group(2) for m in ASSET_REF_RE.finditer(template)})
+    versions = {rel: load_asset(STATIC_DIR / rel).version for rel in refs}
+    key = (origin, view, template_asset.version + "".join(versions[r] for r in refs))
+    cached = _index_cache.get(key)
+    if cached is not None:
+        return cached
+    doc = ASSET_REF_RE.sub(lambda m: f'{m.group(1)}/static/{m.group(2)}?v={versions[m.group(2)]}"', template)
+    asset = build_asset(render_head_tokens(doc, origin, view).encode("utf-8"), ".html")
+    # Bounded: without PUBLIC_URL the origin comes from request headers.
+    if len(_index_cache) > 64:
+        _index_cache.clear()
+    _index_cache[key] = asset
+    return asset
 
 
-async def handle_manifest(request: web.Request) -> web.FileResponse:
-    resp = web.FileResponse(STATIC_DIR / "manifest.webmanifest")
-    resp.headers["Content-Type"] = "application/manifest+json; charset=utf-8"
-    resp.headers["Cache-Control"] = "public, max-age=3600"
-    return resp
+async def handle_index(request: web.Request) -> web.Response:
+    view = normalize_view(request.query.get("view", "dashboard"))
+    return asset_response(request, _rendered_index(public_origin(request), view), REVALIDATE)
 
 
-async def handle_service_worker(request: web.Request) -> web.FileResponse:
-    resp = web.FileResponse(STATIC_DIR / "sw.js")
-    resp.headers["Content-Type"] = "application/javascript; charset=utf-8"
+async def handle_static(request: web.Request) -> web.Response:
+    rel = request.match_info["path"]
+    path = resolve_static(STATIC_DIR, rel)
+    if path is None:
+        raise web.HTTPNotFound()
+    asset = load_asset(path)
+    return asset_response(request, asset, cache_policy(rel, request.query.get("v"), asset))
+
+
+async def handle_robots(request: web.Request) -> web.Response:
+    return web.Response(text=robots_txt(public_origin(request)), content_type="text/plain", charset="utf-8")
+
+
+async def handle_sitemap(request: web.Request) -> web.Response:
+    mtime = (STATIC_DIR / "index.html").stat().st_mtime
+    return web.Response(text=sitemap_xml(public_origin(request), mtime), content_type="application/xml", charset="utf-8")
+
+
+async def handle_manifest(request: web.Request) -> web.Response:
+    return asset_response(request, load_asset(STATIC_DIR / "manifest.webmanifest"), "public, max-age=3600")
+
+
+async def handle_service_worker(request: web.Request) -> web.Response:
+    # no-cache, not no-store: browsers already byte-compare SW updates, and
+    # no-store would also evict the page from the back/forward cache.
+    resp = asset_response(request, load_asset(STATIC_DIR / "sw.js"), REVALIDATE)
     resp.headers["Service-Worker-Allowed"] = "/"
-    resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
     return resp
 
 
@@ -165,7 +230,7 @@ async def handle_favicon(request: web.Request) -> web.FileResponse:
 
 async def handle_healthz(request: web.Request) -> web.Response:
     """Unauthenticated readiness probe carrying process identity."""
-    return web.json_response({"ok": True, **boot_identity()})
+    return json_response({"ok": True, **boot_identity()})
 
 
 async def handle_routes_manifest(request: web.Request) -> web.FileResponse:
@@ -192,39 +257,30 @@ async def handle_logo_proxy(request: web.Request) -> web.Response:
 
     if raw_url in _logo_mem_cache:
         img_bytes, ctype = _logo_mem_cache[raw_url]
-        return web.Response(
-            body=img_bytes,
-            content_type=ctype,
-            headers={"Cache-Control": "public, max-age=604800, immutable"},
-        )
+        return web.Response(body=img_bytes, content_type=ctype, headers=CREST_HEADERS)
 
-    digest = hashlib.sha1(raw_url.encode("utf-8")).hexdigest()
-    disk_file = LOGOS_CACHE_DIR / f"{digest}.png"
-    if disk_file.exists():
-        img_bytes = disk_file.read_bytes()
-        _logo_mem_cache[raw_url] = (img_bytes, "image/png")
-        return web.Response(
-            body=img_bytes,
-            content_type="image/png",
-            headers={"Cache-Control": "public, max-age=604800, immutable"},
-        )
+    digest = hashlib.sha1(f"{LOGO_CACHE_VERSION}:{raw_url}".encode("utf-8")).hexdigest()
+    for ctype, ext in CREST_EXT_BY_TYPE.items():
+        disk_file = LOGOS_CACHE_DIR / f"{digest}{ext}"
+        if disk_file.exists():
+            img_bytes = disk_file.read_bytes()
+            _logo_mem_cache[raw_url] = (img_bytes, ctype)
+            return web.Response(body=img_bytes, content_type=ctype, headers=CREST_HEADERS)
 
     try:
         async with httpx.AsyncClient(follow_redirects=True, timeout=8.0) as client:
             r = await client.get(raw_url)
             if r.status_code == 200 and r.content:
                 ctype = (r.headers.get("content-type") or "image/png").split(";")[0].strip()
+                # Pillow decoding is CPU-bound; keep it off the event loop.
+                img_bytes, ctype = await asyncio.to_thread(shrink_crest, r.content, ctype)
                 if len(_logo_mem_cache) < 400:
-                    _logo_mem_cache[raw_url] = (r.content, ctype)
+                    _logo_mem_cache[raw_url] = (img_bytes, ctype)
                 try:
-                    disk_file.write_bytes(r.content)
+                    (LOGOS_CACHE_DIR / f"{digest}{CREST_EXT_BY_TYPE.get(ctype, '.bin')}").write_bytes(img_bytes)
                 except Exception:
                     pass
-                return web.Response(
-                    body=r.content,
-                    content_type=ctype,
-                    headers={"Cache-Control": "public, max-age=604800, immutable"},
-                )
+                return web.Response(body=img_bytes, content_type=ctype, headers=CREST_HEADERS)
     except Exception:
         pass
     return web.Response(status=404)
@@ -236,11 +292,13 @@ async def handle_health(request: web.Request) -> web.Response:
     g_masked = f"{g_key[:8]}...{g_key[-4:]}" if len(g_key) > 12 else "****"
     af_key = cfg.get("apifootball_key", "")
     af_masked = f"{af_key[:8]}...{af_key[-4:]}" if len(af_key) > 12 else "****"
-    return web.json_response({
+    return json_response({
         "ok": True,
         "service": "Квантов Футболен Агент +EV (SKILL.MD)",
         "model": cfg.get("model", "openai/gpt-oss-120b"),
         "masked_key": g_masked,
+        "groq_configured": bool(g_key),
+        "apifootball_configured": bool(get_apifootball_key()),
         "apifootball_masked_key": af_masked,
         "apifootball_quota": apifootball_client.quota_info,
         "default_bankroll": cfg.get("default_bankroll", 1000.0),
@@ -255,16 +313,16 @@ async def handle_config_update(request: web.Request) -> web.Response:
     action = body.get("action")
     if action == "test":
         res = await test_groq_connection()
-        return web.json_response(res)
+        return json_response(res)
     if action == "test_apifootball":
         af_res = await apifootball_client.check_status()
-        return web.json_response(af_res)
+        return json_response(af_res)
 
     body["currency"] = "€"
     cfg = save_config(body)
     res = await test_groq_connection()
     af_res = await apifootball_client.check_status()
-    return web.json_response({
+    return json_response({
         **res,
         "apifootball": af_res,
         "default_bankroll": cfg.get("default_bankroll", 1000.0),
@@ -272,22 +330,45 @@ async def handle_config_update(request: web.Request) -> web.Response:
     })
 
 
+def _apifootball_missing() -> web.Response:
+    # A missing key is configuration state, not a server fault: answer 200 so the
+    # client renders an empty state instead of logging a failed request.
+    return json_response({
+        "ok": False,
+        "configured": False,
+        "matches": [],
+        "error": "API-Football ключът не е конфигуриран.",
+    })
+
+
 async def handle_live_matches(request: web.Request) -> web.Response:
+    if not get_apifootball_key():
+        return _apifootball_missing()
     force = request.query.get("refresh") == "1"
-    data = await fetch_live_matches(TEAM_BG_MAP, force_refresh=force)
-    return web.json_response(data)
+    try:
+        data = await fetch_live_matches(TEAM_BG_MAP, force_refresh=force)
+    except Exception as exc:
+        # Provider bodies can echo request details; log them, do not return them.
+        logging.getLogger("server").warning("live matches fetch failed: %s", exc)
+        return json_response(
+            {"ok": False, "configured": True, "matches": [], "error": "API-Football е временно недостъпен."},
+            status=502,
+        )
+    return json_response({"configured": True, **data})
 
 
 async def handle_live_fixture_detail(request: web.Request) -> web.Response:
+    if not get_apifootball_key():
+        return _apifootball_missing()
     fid = int(request.match_info.get("fixture_id", "0"))
     force = request.query.get("refresh") == "1"
     bundle = await fetch_fixture_deep_bundle(fid, TEAM_BG_MAP, force_refresh=force)
-    return web.json_response({"ok": bundle.get("found", False), **bundle})
+    return json_response({"ok": bundle.get("found", False), **bundle})
 
 
 async def handle_skill(request: web.Request) -> web.Response:
     md = load_skill_markdown()
-    return web.json_response({
+    return json_response({
         "ok": True,
         "skill_name": "football-betting-market-analysis",
         "source_pdf": "Football Betting Market Analysis Skill.pdf",
@@ -298,15 +379,43 @@ async def handle_skill(request: web.Request) -> web.Response:
 async def handle_fixtures(request: web.Request) -> web.Response:
     now = time.time()
     if now - _fixtures_cache["ts"] < 300 and _fixtures_cache["items"]:
-        return web.json_response({"ok": True, "fixtures": _fixtures_cache["items"]})
+        return json_response({"ok": True, "fixtures": _fixtures_cache["items"]})
     items = await fetch_upcoming_fixtures(12)
     _fixtures_cache["ts"] = now
     _fixtures_cache["items"] = items
-    return web.json_response({"ok": True, "fixtures": items})
+    return json_response({"ok": True, "fixtures": items})
+
+
+def _history_summary(x: Dict[str, Any]) -> Dict[str, Any]:
+    mm = x.get("match_meta") or {}
+    meta = {k: mm.get(k) for k in HISTORY_SUMMARY_META if mm.get(k)}
+    meta["home_logo"] = x.get("home_logo") or mm.get("home_logo") or resolve_team_crest("", mm.get("home_team_bg", ""))
+    meta["away_logo"] = x.get("away_logo") or mm.get("away_logo") or resolve_team_crest("", mm.get("away_team_bg", ""))
+    return {
+        "id": x.get("id"),
+        "created_at": x.get("created_at"),
+        "match_title": x.get("match_title"),
+        "competition": x.get("competition"),
+        "best_bet": x.get("best_bet"),
+        "best_ev": x.get("best_ev"),
+        "home_logo": meta["home_logo"],
+        "away_logo": meta["away_logo"],
+        "match_meta": meta,
+    }
+
+
+async def handle_history_detail(request: web.Request) -> web.Response:
+    item_id = request.match_info.get("id", "")
+    item = next((x for x in load_history() if x.get("id") == item_id), None)
+    if item is None:
+        return json_response({"ok": False, "error": "Анализът не е намерен."}, status=404)
+    return json_response({"ok": True, "item": item})
 
 
 async def handle_history_list(request: web.Request) -> web.Response:
     items = load_history()
+    if request.query.get("summary") == "1":
+        return json_response({"ok": True, "items": [_history_summary(x) for x in items]})
     summaries = []
     for x in items:
         mm = x.get("match_meta") or {}
@@ -329,13 +438,13 @@ async def handle_history_list(request: web.Request) -> web.Response:
             "quant": x.get("quant"),
             "report_markdown": x.get("report_markdown"),
         })
-    return web.json_response({"ok": True, "items": summaries})
+    return json_response({"ok": True, "items": summaries})
 
 
 async def handle_history_delete(request: web.Request) -> web.Response:
     item_id = request.match_info.get("id", "")
     deleted = delete_history_item(item_id)
-    return web.json_response({"ok": True, "deleted": deleted})
+    return json_response({"ok": True, "deleted": deleted})
 
 
 async def handle_calculate(request: web.Request) -> web.Response:
@@ -367,7 +476,7 @@ async def handle_calculate(request: web.Request) -> web.Response:
         retail_dnb_2=round(max(1.08, k2 * (1.0 - 1.0 / kx) - 0.06), 2),
     )
 
-    return web.json_response({
+    return json_response({
         "ok": True,
         "currency": "€",
         "shin": shin_res,
@@ -381,7 +490,7 @@ async def handle_analyze_sse(request: web.Request) -> web.StreamResponse:
     body = await request.json()
     match_query = (body.get("match") or "").strip()
     if not match_query:
-        return web.json_response({"ok": False, "error": "Моля, въведете мач за анализ."}, status=400)
+        return json_response({"ok": False, "error": "Моля, въведете мач за анализ."}, status=400)
 
     cfg = get_config()
     bankroll = float(body.get("bankroll") or cfg.get("default_bankroll", 1000.0))
@@ -492,6 +601,8 @@ async def _start_background_tasks(app: web.Application) -> None:
 def create_app() -> web.Application:
     app = web.Application(middlewares=[cors_perf_and_iframe_middleware], client_max_size=10 * 1024 * 1024)
     app.router.add_get("/", handle_index)
+    app.router.add_get("/robots.txt", handle_robots)
+    app.router.add_get("/sitemap.xml", handle_sitemap)
     app.router.add_get("/manifest.webmanifest", handle_manifest)
     app.router.add_get("/sw.js", handle_service_worker)
     app.router.add_get("/apple-touch-icon.png", handle_apple_touch_icon)
@@ -507,11 +618,12 @@ def create_app() -> web.Application:
     app.router.add_get("/api/skill", handle_skill)
     app.router.add_get("/api/fixtures", handle_fixtures)
     app.router.add_get("/api/history", handle_history_list)
+    app.router.add_get("/api/history/{id}", handle_history_detail)
     app.router.add_delete("/api/history/{id}", handle_history_delete)
     app.router.add_post("/api/calculate", handle_calculate)
     app.router.add_post("/api/analyze", handle_analyze_sse)
     app.router.add_post("/api/chat", handle_chat_sse)
-    app.router.add_static("/static", STATIC_DIR, show_index=False)
+    app.router.add_get("/static/{path:.+}", handle_static)
     app.on_startup.append(_start_background_tasks)
     return app
 

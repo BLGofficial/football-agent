@@ -56,6 +56,158 @@ function escapeHtml(str) {
     .replace(/"/g, "&quot;");
 }
 
+/* === Motion & navigation helpers ======================================== */
+const VIEW_ORDER = ["dashboard", "live", "chat", "calculator", "skill", "history", "settings"];
+// Server-rendered tab titles (seo.py), so client navigation matches crawled pages.
+const VIEW_DOC_TITLES = (() => {
+  try {
+    return JSON.parse(document.getElementById("viewTitles")?.textContent || "{}");
+  } catch (_) {
+    return {};
+  }
+})();
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+function viewUrl(viewName) {
+  return viewName === "dashboard" ? "/" : `/?view=${encodeURIComponent(viewName)}`;
+}
+
+function viewFromLocation() {
+  const v = new URLSearchParams(window.location.search).get("view");
+  return v && VIEW_TITLES[v] ? v : "dashboard";
+}
+
+let displayTransitionSupport;
+/** Firefox parses allow-discrete but cannot transition `display`; probe the real behaviour. */
+function canTransitionDisplay() {
+  if (displayTransitionSupport !== undefined) return displayTransitionSupport;
+  if (!window.CSS?.supports?.("transition-behavior", "allow-discrete") || !document.body) return false;
+  const probe = document.createElement("div");
+  probe.style.cssText = "transition: display 1s allow-discrete !important; display: block;";
+  document.body.appendChild(probe);
+  getComputedStyle(probe).display;
+  probe.style.display = "none";
+  displayTransitionSupport = getComputedStyle(probe).display === "block";
+  probe.remove();
+  return displayTransitionSupport;
+}
+
+function isShown(el) {
+  return Boolean(el) && !el.classList.contains("hidden") && !el.hasAttribute("data-closing");
+}
+
+/** Reveal an overlay; CSS @starting-style animates the entry. */
+function showEl(el) {
+  if (!el) return;
+  el.removeAttribute("data-closing");
+  el.classList.remove("hidden");
+}
+
+/** Hide an overlay after its exit transition (with a manual path where display can't transition). */
+async function hideEl(el) {
+  if (!el || el.classList.contains("hidden")) return;
+  if (canTransitionDisplay()) {
+    el.classList.add("hidden");
+    return;
+  }
+  el.setAttribute("data-closing", "");
+  const anims = el.getAnimations({ subtree: true });
+  if (anims.length > 0) {
+    await Promise.race([Promise.allSettled(anims.map((a) => a.finished)), new Promise((r) => setTimeout(r, 600))]);
+  }
+  // Skipped when showEl() re-opened the element mid-exit.
+  if (el.hasAttribute("data-closing")) {
+    el.removeAttribute("data-closing");
+    el.classList.add("hidden");
+  }
+}
+
+function setDrawerOpen(open) {
+  const drawer = document.getElementById("quickChatDrawer");
+  if (open) showEl(drawer);
+  else hideEl(drawer);
+  document.getElementById("quickChatDrawerBtn")?.setAttribute("aria-expanded", String(open));
+}
+
+/**
+ * Animate a container's fresh children in sequence, once per content identity,
+ * so re-renders of the same data (bankroll edits, the final stream event) stay still.
+ */
+function staggerIn(container, key) {
+  if (!container) return;
+  const play = container.dataset.staggerKey !== String(key);
+  container.dataset.staggerKey = String(key);
+  container.classList.toggle("stagger-in", play);
+  if (play) Array.from(container.children).forEach((c, i) => c.style.setProperty("--i", i));
+}
+
+/** Remove an element after a short fade so list deletions don't jump. */
+async function fadeOutAndRemove(el) {
+  el.classList.add("is-removing");
+  const anims = el.getAnimations();
+  if (anims.length > 0) {
+    await Promise.race([Promise.allSettled(anims.map((a) => a.finished)), new Promise((r) => setTimeout(r, 400))]);
+  }
+  el.remove();
+}
+
+/** Place a blinking caret at the end of the last text block of streamed markdown. */
+function appendStreamCaret(root) {
+  let tail = root;
+  while (tail.lastElementChild && /^(UL|OL|LI|BLOCKQUOTE|DIV|TABLE|TBODY|TR|TD|P|H[1-6])$/.test(tail.lastElementChild.tagName)) {
+    tail = tail.lastElementChild;
+  }
+  const caret = document.createElement("span");
+  caret.className = "stream-caret";
+  caret.setAttribute("aria-hidden", "true");
+  tail.appendChild(caret);
+}
+
+/**
+ * Coalesce streamed markdown chunks into at most one render per ~50 ms frame.
+ * Re-parsing the whole report on every token made rendering O(n²) and janked phones.
+ */
+function createStreamRenderer(targets, onRender) {
+  let text = "";
+  let scheduled = false;
+  let lastRender = 0;
+  let done = false;
+  const render = (withCaret) => {
+    const html = renderMarkdown(text);
+    targets.forEach((el) => {
+      el.innerHTML = html;
+      if (withCaret) appendStreamCaret(el);
+    });
+    lastRender = performance.now();
+    if (onRender) onRender();
+  };
+  return {
+    push(chunk) {
+      text += chunk;
+      if (scheduled || done) return;
+      scheduled = true;
+      const wait = Math.max(0, 50 - (performance.now() - lastRender));
+      setTimeout(() => requestAnimationFrame(() => {
+        scheduled = false;
+        if (!done) render(true);
+      }), wait);
+    },
+    finish(finalText) {
+      if (done) return;
+      done = true;
+      if (typeof finalText === "string") text = finalText;
+      render(false);
+    },
+    /** Stop rendering (error shown in place); a pending frame must not overwrite it. */
+    abort() {
+      done = true;
+    },
+    get text() {
+      return text;
+    },
+  };
+}
+
 function getTeamMonogram(name) {
   const clean = String(name || "ФК").trim();
   const parts = clean.split(/[\s-]+/).filter(Boolean);
@@ -250,23 +402,28 @@ function renderMarkdown(mdText) {
 /* Управление на Мобилното Меню и Изгледите */
 function closeMobileSidebar() {
   document.getElementById("sidebar").classList.remove("open");
-  document.getElementById("sidebarBackdrop").classList.add("hidden");
+  hideEl(document.getElementById("sidebarBackdrop"));
 }
 
 function openMobileSidebar() {
   document.getElementById("sidebar").classList.add("open");
-  document.getElementById("sidebarBackdrop").classList.remove("hidden");
+  showEl(document.getElementById("sidebarBackdrop"));
 }
 
-function switchView(viewName) {
-  if (!VIEW_TITLES[viewName]) viewName = "dashboard";
+function applyView(viewName) {
   state.activeView = viewName;
 
   document.querySelectorAll(".nav-btn").forEach((b) => {
-    b.classList.toggle("active", b.dataset.view === viewName);
+    const on = b.dataset.view === viewName;
+    b.classList.toggle("active", on);
+    if (on) b.setAttribute("aria-current", "page");
+    else b.removeAttribute("aria-current");
   });
   document.querySelectorAll(".mob-nav-item[data-mob-view]").forEach((b) => {
-    b.classList.toggle("active", b.dataset.mobView === viewName);
+    const on = b.dataset.mobView === viewName;
+    b.classList.toggle("active", on);
+    if (on) b.setAttribute("aria-current", "page");
+    else b.removeAttribute("aria-current");
   });
   document.querySelectorAll(".view-panel").forEach((p) => {
     p.classList.toggle("active", p.id === `view-${viewName}`);
@@ -275,7 +432,51 @@ function switchView(viewName) {
   const meta = VIEW_TITLES[viewName];
   document.getElementById("topbarTitle").textContent = meta.title;
   document.getElementById("topbarSubtitle").textContent = meta.sub;
+  const docTitle = VIEW_DOC_TITLES[viewName];
+  if (docTitle) document.title = window.I18n ? window.I18n.t(docTitle) : docTitle;
   closeMobileSidebar();
+}
+
+/**
+ * Switch the visible view with a View Transition when available.
+ * @param {string} viewName Key of VIEW_TITLES.
+ * @param {{push?: boolean, animate?: boolean}} [opts] push: add a history entry; animate: allow motion.
+ */
+function switchView(viewName, { push = true, animate = true } = {}) {
+  if (!VIEW_TITLES[viewName]) viewName = "dashboard";
+  const prev = state.activeView;
+  const changed = prev !== viewName;
+  if (push && changed) history.pushState({ view: viewName }, "", viewUrl(viewName));
+
+  const panel = document.getElementById(`view-${viewName}`);
+  const update = () => {
+    applyView(viewName);
+    if (changed) window.scrollTo(0, 0);
+  };
+  const focusPanel = () => {
+    // Keyboard and screen-reader users land in the new view, not on a hidden button.
+    if (changed && animate) panel?.focus({ preventScroll: true });
+  };
+
+  if (!changed || !animate || reducedMotion.matches || document.hidden) {
+    update();
+    focusPanel();
+  } else if (document.startViewTransition) {
+    const forward = VIEW_ORDER.indexOf(viewName) >= VIEW_ORDER.indexOf(prev);
+    document.documentElement.dataset.navDir = forward ? "forward" : "back";
+    const vt = document.startViewTransition(update);
+    vt.finished.finally(() => {
+      delete document.documentElement.dataset.navDir;
+      focusPanel();
+    });
+  } else {
+    update();
+    panel?.classList.remove("is-entering");
+    void panel?.offsetWidth;
+    panel?.classList.add("is-entering");
+    panel?.addEventListener("animationend", () => panel.classList.remove("is-entering"), { once: true });
+    focusPanel();
+  }
 
   if (viewName === "live") loadLiveMatches(false);
   if (viewName === "history") loadHistoryList();
@@ -313,7 +514,7 @@ function initPwaSupport() {
 
   window.addEventListener("appinstalled", () => {
     state.deferredPwaPrompt = null;
-    document.getElementById("pwaModalBackdrop").classList.add("hidden");
+    hideEl(document.getElementById("pwaModalBackdrop"));
   });
 }
 
@@ -326,7 +527,7 @@ async function handleInstallPwaClick() {
       return;
     }
   }
-  document.getElementById("pwaModalBackdrop").classList.remove("hidden");
+  showEl(document.getElementById("pwaModalBackdrop"));
 }
 
 /* Инициализация */
@@ -334,12 +535,13 @@ async function initApp() {
   initPwaSupport();
   bindEvents();
 
-  // Поддръжка за PWA стартови преки пътища (?view=live | ?view=chat | ?view=dashboard)
-  const urlParams = new URLSearchParams(window.location.search);
-  const startView = urlParams.get("view");
-  if (startView && VIEW_TITLES[startView]) {
-    switchView(startView);
-  }
+  // Поддръжка за PWA стартови преки пътища и споделими адреси (?view=live | ?view=chat ...)
+  const startView = viewFromLocation();
+  history.replaceState({ view: startView }, "", viewUrl(startView));
+  switchView(startView, { push: false, animate: false });
+  window.addEventListener("popstate", (e) => {
+    switchView(e.state?.view || viewFromLocation(), { push: false });
+  });
 
   // Декориране на първоначалните статични чипове с емблеми
   decorateStaticUpcomingChips();
@@ -348,10 +550,19 @@ async function initApp() {
     const hResp = await fetch("/api/health");
     const hData = await hResp.json();
     if (hData.ok) {
-      document.getElementById("sidebarStatusText").textContent = "Groq API: Активен";
+      const groqOn = hData.groq_configured !== false;
+      const afOn = hData.apifootball_configured !== false;
+      setStatus("sidebarStatusDot", "sidebarStatusText", groqOn, groqOn ? "Groq API: Активен" : "Groq API: Не е конфигуриран");
+      setStatus("sidebarAfStatusDot", "sidebarAfStatusText", afOn, afOn ? "API-Football: Активен" : "API-Football: Не е конфигуриран");
       document.getElementById("sidebarModelText").textContent = `Модел: ${hData.model}`;
-      document.getElementById("settingsKeyStatus").textContent = `Интегриран ключ: ${hData.masked_key} • Модел: ${hData.model} • Активен`;
-      if (hData.apifootball_masked_key) {
+      document.getElementById("settingsKeyStatus").textContent = groqOn
+        ? `Интегриран ключ: ${hData.masked_key} • Модел: ${hData.model} • Активен`
+        : "Groq ключът не е конфигуриран. Добавете GROQ_API_KEY или въведете ключ по-долу.";
+      document.getElementById("liveQuotaBadge").textContent = afOn ? "API квота: Активна" : "API квота: Няма ключ";
+      if (!afOn) {
+        document.getElementById("settingsAfKeyStatus").textContent =
+          "API-Football ключът не е конфигуриран. Добавете APIFOOTBALL_KEY или въведете ключ по-долу.";
+      } else if (hData.apifootball_masked_key) {
         updateAfQuotaBadges(hData.apifootball_quota || {}, hData.apifootball_masked_key);
       }
       const defBankroll = hData.default_bankroll || 1000;
@@ -364,6 +575,23 @@ async function initApp() {
   loadUpcomingFixtures();
   loadHistoryList();
   runCalculator();
+}
+
+function setStatus(dotId, textId, online, text) {
+  const dot = document.getElementById(dotId);
+  if (dot) {
+    dot.classList.toggle("online", online);
+    dot.classList.toggle("offline", !online);
+  }
+  const label = document.getElementById(textId);
+  if (label) label.textContent = text;
+}
+
+function emptyStateHtml(message, actionLabel, actionView) {
+  const action = actionLabel
+    ? `<button type="button" class="btn-utility accent" data-goto-view="${escapeHtml(actionView)}">${escapeHtml(actionLabel)}</button>`
+    : "";
+  return `<div class="empty-state" role="status"><span>${escapeHtml(message)}</span>${action}</div>`;
 }
 
 function decorateStaticUpcomingChips() {
@@ -389,7 +617,19 @@ async function loadLiveMatches(forceRefresh = false) {
     const url = forceRefresh ? "/api/live?refresh=1" : "/api/live";
     const resp = await fetch(url);
     const data = await resp.json();
-    if (!data.ok) return;
+    const dashChips = document.getElementById("dashboardLiveChips");
+    const grid = document.getElementById("liveMatchesGrid");
+    dashChips.removeAttribute("aria-busy");
+    grid.removeAttribute("aria-busy");
+    if (!data.ok) {
+      const msg = data.error || "Мачовете на живо са недостъпни в момента.";
+      const needsKey = data.configured === false;
+      dashChips.innerHTML = `<span class="loading-inline-text">${escapeHtml(msg)}</span>`;
+      grid.innerHTML = emptyStateHtml(msg, needsKey ? "Настройки & Ключове" : "", "settings");
+      document.getElementById("liveCountNavBadge").textContent = "НА ЖИВО";
+      if (needsKey) setStatus("sidebarAfStatusDot", "sidebarAfStatusText", false, "API-Football: Не е конфигуриран");
+      return;
+    }
 
     state.liveMatches = data.matches || [];
     updateAfQuotaBadges(data.quota);
@@ -403,7 +643,6 @@ async function loadLiveMatches(forceRefresh = false) {
       `Активни мачове на живо: ${count} • Последно обновяване: ${data.updated_at || "току-що"}`;
 
     // 1. Рендериране на лентата с мачове на живо и емблеми в Главното табло
-    const dashChips = document.getElementById("dashboardLiveChips");
     if (count === 0) {
       dashChips.innerHTML = `<span class="loading-inline-text">В момента няма активни срещи на живо.</span>`;
     } else {
@@ -428,19 +667,21 @@ async function loadLiveMatches(forceRefresh = false) {
         });
         dashChips.appendChild(chip);
       });
+      staggerIn(dashChips, `live-${data.updated_at || ""}-${count}`);
     }
 
     // 2. Рендериране на пълната решетка в „Мачове на Живо“
-    renderLiveMatchesGrid();
+    renderLiveMatchesGrid(true);
   } catch (err) {
-    document.getElementById("liveMatchesGrid").innerHTML =
-      `<p style="color:var(--accent-rose-bright);">Грешка при зареждане на мачовете на живо: ${escapeHtml(err.message)}</p>`;
+    const msg = `Грешка при зареждане на мачовете на живо: ${err.message}`;
+    document.getElementById("liveMatchesGrid").innerHTML = emptyStateHtml(msg);
+    document.getElementById("dashboardLiveChips").innerHTML = `<span class="loading-inline-text">${escapeHtml(msg)}</span>`;
   } finally {
     if (refreshBtn) refreshBtn.disabled = false;
   }
 }
 
-function renderLiveMatchesGrid() {
+function renderLiveMatchesGrid(animate = false) {
   const grid = document.getElementById("liveMatchesGrid");
   const filterQ = (document.getElementById("liveFilterInput")?.value || "").trim().toLowerCase();
 
@@ -451,7 +692,9 @@ function renderLiveMatchesGrid() {
   });
 
   if (filtered.length === 0) {
-    grid.innerHTML = `<p class="loading-inline-text">Няма намерени мачове на живо по зададения филтър.</p>`;
+    grid.innerHTML = emptyStateHtml(
+      state.liveMatches.length === 0 ? "В момента няма активни срещи на живо." : "Няма намерени мачове на живо по зададения филтър."
+    );
     return;
   }
 
@@ -509,12 +752,15 @@ function renderLiveMatchesGrid() {
 
   grid.innerHTML = "";
   grid.appendChild(frag);
+  // Typing in the filter re-renders constantly; only fresh data animates in.
+  if (animate) staggerIn(grid, `grid-${state.liveMatches.length}-${Date.now()}`);
+  else grid.classList.remove("stagger-in");
 }
 
 async function openLiveMatchInspector(fixtureId, labelBg) {
   const inspector = document.getElementById("liveMatchInspector");
   const bodyEl = document.getElementById("inspectorBody");
-  inspector.classList.remove("hidden");
+  showEl(inspector);
   document.getElementById("inspectorTitle").textContent = `Инспектор на Живо: ${labelBg}`;
   bodyEl.innerHTML = `<p class="loading-inline-text">Извличане на емблеми, статистика, официални стартови състави и коефициенти...</p>`;
   inspector.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -667,6 +913,7 @@ async function loadUpcomingFixtures() {
         });
         box.appendChild(btn);
       });
+      staggerIn(box, "fixtures");
     }
   } catch (_) {}
 }
@@ -686,10 +933,12 @@ async function loadSkillSpec() {
 
 async function loadHistoryList() {
   try {
-    const resp = await fetch("/api/history");
+    // Summary payload (~1 KB) instead of every full report (~40 KB each).
+    const resp = await fetch("/api/history?summary=1");
     const data = await resp.json();
     if (!data.ok) return;
     state.historyItems = data.items || [];
+    document.getElementById("historyListContainer").removeAttribute("aria-busy");
     document.getElementById("historyCountBadge").textContent = state.historyItems.length;
 
     const container = document.getElementById("historyListContainer");
@@ -725,16 +974,28 @@ async function loadHistoryList() {
           <button class="btn-utility del-hist-btn">Изтрий</button>
         </div>
       `;
-      card.querySelector(".open-hist-btn").addEventListener("click", () => {
-        restoreAnalysisToDashboard(item);
-        switchView("dashboard");
+      card.querySelector(".open-hist-btn").addEventListener("click", async (e) => {
+        const btn = e.currentTarget;
+        btn.disabled = true;
+        try {
+          const detail = await (await fetch(`/api/history/${encodeURIComponent(item.id)}`)).json();
+          if (!detail.ok) throw new Error(detail.error || "404");
+          restoreAnalysisToDashboard(detail.item);
+          switchView("dashboard");
+        } catch (err) {
+          btn.textContent = `Грешка: ${err.message}`;
+        } finally {
+          btn.disabled = false;
+        }
       });
       card.querySelector(".del-hist-btn").addEventListener("click", async () => {
         await fetch(`/api/history/${encodeURIComponent(item.id)}`, { method: "DELETE" });
+        await fadeOutAndRemove(card);
         loadHistoryList();
       });
       container.appendChild(card);
     });
+    staggerIn(container, state.historyItems.map((x) => x.id).join(","));
   } catch (_) {}
 }
 
@@ -873,7 +1134,8 @@ async function startMatchWorkflow(matchText, fixtureId = null) {
   const bankroll = parseFloat(document.getElementById("globalBankrollInput").value) || 1000;
   const custom_odds = collectCustomOdds();
 
-  let reportAccum = "";
+  const reportBody = document.getElementById("reportMarkdownBody");
+  const reportStream = createStreamRenderer([reportBody]);
 
   try {
     await consumeSsePost(
@@ -897,8 +1159,7 @@ async function startMatchWorkflow(matchText, fixtureId = null) {
           updateChatContextBadge();
           appendWorkflowLog("Количественият модел (Шин, Диксън–Коулс, Дъчинг, 1/4 Кели в €) е изчислен.");
         } else if (ev.type === "report_chunk") {
-          reportAccum += ev.content;
-          document.getElementById("reportMarkdownBody").innerHTML = renderMarkdown(reportAccum);
+          reportStream.push(ev.content);
         } else if (ev.type === "complete") {
           setStepNodes(4, true);
           document.getElementById("workflowPhaseTitle").textContent =
@@ -909,12 +1170,13 @@ async function startMatchWorkflow(matchText, fixtureId = null) {
             quant: ev.quant,
             report_markdown: ev.report_markdown,
           };
-          document.getElementById("reportMarkdownBody").innerHTML = renderMarkdown(ev.report_markdown);
+          reportStream.finish(ev.report_markdown);
           renderQuantSections(ev.match_meta, ev.quant);
           updateChatContextBadge();
           loadHistoryList();
           appendWorkflowLog("Верификацията по Секция 4 на SKILL.MD премина успешно.");
         } else if (ev.type === "error") {
+          reportStream.abort();
           appendWorkflowLog(`ГРЕШКА: ${ev.message}`);
           document.getElementById("workflowPhaseTitle").textContent = "Възникна грешка при анализа";
           document.getElementById("reportMarkdownBody").innerHTML = `<p style="color:var(--accent-rose-bright);">${escapeHtml(ev.message)}</p>`;
@@ -922,6 +1184,7 @@ async function startMatchWorkflow(matchText, fixtureId = null) {
       }
     );
   } catch (err) {
+    reportStream.abort();
     appendWorkflowLog(`Грешка: ${err.message}`);
     document.getElementById("reportMarkdownBody").innerHTML = `<p style="color:var(--accent-rose-bright);">Грешка при свързване: ${escapeHtml(err.message)}</p>`;
   } finally {
@@ -1044,6 +1307,7 @@ function renderQuantSections(matchMeta, quant) {
     hmHtml += `</tr>`;
   }
   hmHtml += `</tbody></table>`;
+  staggerIn(document.getElementById("kpiCardsGrid"), `${homeName}|${awayName}|${matchMeta.snapshot_timestamp || ""}`);
   document.getElementById("dcHeatmapContainer").innerHTML = hmHtml;
 
   let dutchHtml = `<div class="md-table-wrap"><table class="md-table"><thead><tr>
@@ -1156,7 +1420,10 @@ async function sendChatPrompt(userText) {
   const mainAssistantContent = appendChatMessage(mainBox, "assistant", "<em>Генериране на отговор чрез Groq...</em>", false);
   const drawerAssistantContent = appendChatMessage(drawerBox, "assistant", "<em>Генериране...</em>", true);
 
-  let accum = "";
+  const chatStream = createStreamRenderer([mainAssistantContent, drawerAssistantContent], () => {
+    mainBox.scrollTop = mainBox.scrollHeight;
+    drawerBox.scrollTop = drawerBox.scrollHeight;
+  });
   try {
     await consumeSsePost(
       "/api/chat",
@@ -1167,19 +1434,17 @@ async function sendChatPrompt(userText) {
       },
       (ev) => {
         if (ev.type === "chat_chunk") {
-          accum += ev.content;
-          const rendered = renderMarkdown(accum);
-          mainAssistantContent.innerHTML = rendered;
-          drawerAssistantContent.innerHTML = rendered;
-          mainBox.scrollTop = mainBox.scrollHeight;
-          drawerBox.scrollTop = drawerBox.scrollHeight;
+          chatStream.push(ev.content);
         } else if (ev.type === "error") {
+          chatStream.abort();
           mainAssistantContent.innerHTML = `<span style="color:var(--accent-rose-bright);">${escapeHtml(ev.message)}</span>`;
           drawerAssistantContent.innerHTML = `<span style="color:var(--accent-rose-bright);">${escapeHtml(ev.message)}</span>`;
         }
       }
     );
 
+    const accum = chatStream.text;
+    if (accum) chatStream.finish();
     state.chatHistory.push({ role: "assistant", content: accum });
 
     if (matchCandidate) {
@@ -1191,7 +1456,7 @@ async function sendChatPrompt(userText) {
       runBtn.textContent = `Стартирай пълен 4-стъпков SKILL.MD доклад за „${matchCandidate}“ →`;
       runBtn.addEventListener("click", () => {
         document.getElementById("matchQueryInput").value = matchCandidate;
-        document.getElementById("quickChatDrawer").classList.add("hidden");
+        setDrawerOpen(false);
         startMatchWorkflow(matchCandidate, null);
       });
       btnWrap.appendChild(runBtn);
@@ -1200,12 +1465,13 @@ async function sendChatPrompt(userText) {
       const btnWrap2 = btnWrap.cloneNode(true);
       btnWrap2.querySelector("button").addEventListener("click", () => {
         document.getElementById("matchQueryInput").value = matchCandidate;
-        document.getElementById("quickChatDrawer").classList.add("hidden");
+        setDrawerOpen(false);
         startMatchWorkflow(matchCandidate, null);
       });
       drawerAssistantContent.appendChild(btnWrap2);
     }
   } catch (err) {
+    chatStream.abort();
     mainAssistantContent.textContent = `Грешка: ${err.message}`;
     drawerAssistantContent.textContent = `Грешка: ${err.message}`;
   }
@@ -1287,17 +1553,17 @@ function bindEvents() {
   document.getElementById("topInstallPwaBtn").addEventListener("click", handleInstallPwaClick);
   document.getElementById("sidebarInstallPwaBtn").addEventListener("click", handleInstallPwaClick);
   document.getElementById("closePwaModalBtn").addEventListener("click", () => {
-    document.getElementById("pwaModalBackdrop").classList.add("hidden");
+    hideEl(document.getElementById("pwaModalBackdrop"));
   });
   document.getElementById("dismissPwaModalBtn").addEventListener("click", () => {
-    document.getElementById("pwaModalBackdrop").classList.add("hidden");
+    hideEl(document.getElementById("pwaModalBackdrop"));
   });
   document.getElementById("nativePwaPromptBtn").addEventListener("click", async () => {
     if (state.deferredPwaPrompt) {
       state.deferredPwaPrompt.prompt();
       await state.deferredPwaPrompt.userChoice;
       state.deferredPwaPrompt = null;
-      document.getElementById("pwaModalBackdrop").classList.add("hidden");
+      hideEl(document.getElementById("pwaModalBackdrop"));
     }
   });
 
@@ -1310,7 +1576,7 @@ function bindEvents() {
   });
 
   document.getElementById("closeInspectorBtn").addEventListener("click", () => {
-    document.getElementById("liveMatchInspector").classList.add("hidden");
+    hideEl(document.getElementById("liveMatchInspector"));
   });
 
   document.getElementById("inspectorRunSkillBtn").addEventListener("click", () => {
@@ -1328,8 +1594,12 @@ function bindEvents() {
     });
   });
 
-  document.getElementById("toggleCustomOddsBtn").addEventListener("click", () => {
-    document.getElementById("customOddsDrawer").classList.toggle("hidden");
+  document.getElementById("toggleCustomOddsBtn").addEventListener("click", (e) => {
+    const odds = document.getElementById("customOddsDrawer");
+    const open = !isShown(odds);
+    if (open) showEl(odds);
+    else hideEl(odds);
+    e.currentTarget.setAttribute("aria-expanded", String(open));
   });
 
   document.getElementById("matchAnalyzeForm").addEventListener("submit", (e) => {
@@ -1376,15 +1646,28 @@ function bindEvents() {
   });
 
   document.getElementById("askChatAboutMatchBtn").addEventListener("click", () => {
-    document.getElementById("quickChatDrawer").classList.remove("hidden");
-    document.getElementById("drawerChatInput").focus();
+    setDrawerOpen(true);
+    document.getElementById("drawerChatInput").focus({ preventScroll: true });
   });
 
   document.getElementById("quickChatDrawerBtn").addEventListener("click", () => {
-    document.getElementById("quickChatDrawer").classList.toggle("hidden");
+    setDrawerOpen(!isShown(document.getElementById("quickChatDrawer")));
   });
-  document.getElementById("closeDrawerBtn").addEventListener("click", () => {
-    document.getElementById("quickChatDrawer").classList.add("hidden");
+  document.getElementById("closeDrawerBtn").addEventListener("click", () => setDrawerOpen(false));
+
+  // Escape closes the top-most overlay.
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    const modal = document.getElementById("pwaModalBackdrop");
+    if (isShown(modal)) return void hideEl(modal);
+    if (isShown(document.getElementById("quickChatDrawer"))) return void setDrawerOpen(false);
+    if (document.getElementById("sidebar").classList.contains("open")) closeMobileSidebar();
+  });
+
+  // Empty-state actions jump to the view that fixes them.
+  document.addEventListener("click", (e) => {
+    const target = e.target.closest?.("[data-goto-view]");
+    if (target) switchView(target.dataset.gotoView);
   });
 
   document.getElementById("mainChatForm").addEventListener("submit", (e) => {
@@ -1513,5 +1796,5 @@ function bindEvents() {
 
 document.addEventListener("DOMContentLoaded", initApp);
 window.addEventListener("localechange", () => {
-  if (state?.activeView) switchView(state.activeView);
+  if (state?.activeView) switchView(state.activeView, { push: false, animate: false });
 });

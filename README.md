@@ -20,8 +20,13 @@ remains the default chat/report language and all football names, odds and curren
 .
 ├── Dockerfile                  # production image: installs requirements, runs server.py
 ├── requirements.txt            # pinned runtime dependencies
+├── requirements-dev.txt        # pytest + pytest-aiohttp
+├── tests/                      # HTTP-level tests for caching, SEO, history and API states
 └── football_agent/
     ├── server.py               # aiohttp app: routes, middleware, static/PWA serving, SSE
+    ├── static_assets.py        # in-memory static files: content-hash versions, gzip, ETag/304
+    ├── seo.py                  # per-view title/description/canonical, JSON-LD, robots, sitemap
+    ├── image_utils.py          # crest downscaling to 128px WebP (Pillow)
     ├── groq_agent.py           # Groq client, config store, SKILL-driven analysis + chat streams
     ├── quant_engine.py         # Shin, Dixon-Coles, EV/Kelly, dutching mathematics
     ├── api_football.py         # API-Football client, quotas, caching, live fixtures
@@ -29,25 +34,28 @@ remains the default chat/report language and all football names, odds and curren
     ├── state_sync.py           # durable object-storage mirror for data/history.json
     ├── skill/SKILL.md          # the analysis methodology the LLM is instructed to follow
     ├── data/                   # runtime state (see Persistence)
-    └── static/                 # index.html, app.js, styles.css, manifest.webmanifest, sw.js, icons/
+    └── static/                 # index.html, app.js, styles.css, manifest.webmanifest, sw.js, icons/, fonts/
 ```
 
 ## HTTP API
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| `GET` | `/` | Application shell (PWA) |
+| `GET` | `/` | Application shell (PWA); `?view=live\|calculator\|skill\|…` renders that view's title, description and canonical |
+| `GET` | `/robots.txt` · `/sitemap.xml` | Crawl rules and indexable views (absolute URLs from `PUBLIC_URL`) |
+| `GET` | `/static/{path}` | Static files; `?v=<hash>` URLs are served `immutable`, gzip-compressed, with ETag |
 | `GET` | `/healthz` | Readiness probe: boot id, uptime, storage state |
 | `GET` | `/api/health` | Service status with masked keys, model, API-Football quota |
 | `POST` | `/api/config` | Update, or test, Groq / API-Football credentials and bankroll |
 | `GET` | `/api/fixtures` | Upcoming fixtures (5-minute cache) |
-| `GET` | `/api/live` | Live matches |
+| `GET` | `/api/live` | Live matches (`configured: false` without a key; `502` when the provider fails) |
 | `GET` | `/api/live/{fixture_id}` | Deep fixture bundle (stats, lineups, odds) |
-| `GET` | `/api/logo-proxy` | Allow-listed, cached team-crest proxy |
+| `GET` | `/api/logo-proxy` | Allow-listed, cached team-crest proxy (128px WebP) |
 | `POST` | `/api/calculate` | Standalone quant calculation for a 1X2 market |
 | `POST` | `/api/analyze` | Streaming multi-step +EV report (SSE) |
 | `POST` | `/api/chat` | Streaming follow-up conversation with the agent (SSE) |
-| `GET` | `/api/history` · `DELETE /api/history/{id}` | Saved analyses (most recent 30) |
+| `GET` | `/api/history` · `DELETE /api/history/{id}` | Saved analyses (most recent 30); `?summary=1` returns list fields only |
+| `GET` | `/api/history/{id}` | One saved analysis with its full report |
 | `GET` | `/api/skill` | The loaded SKILL.md methodology |
 
 ## Configuration
@@ -61,6 +69,7 @@ the container image.
 | `APIFOOTBALL_KEY` | yes | API-Football.com key for live data, lineups, odds and crests |
 | `GROQ_MODEL` | no | Defaults to `openai/gpt-oss-120b` |
 | `PORT` | no | Listen port, defaults to `8000` |
+| `PUBLIC_URL` | no | Public origin (e.g. `https://example.com`) for canonical, Open Graph and sitemap URLs; defaults to the request host |
 | `FOOTBALL_DATA_DIR` | no | Runtime state directory, defaults to `football_agent/data` |
 | `HISTORY_OBJECT_KEY` | no | Object-storage key for the mirrored history file |
 | `MANUS_API_URL`, `MANUS_API_KEY` | no | Platform object storage; without them mirroring is disabled |
@@ -95,6 +104,16 @@ pip install -r requirements.txt
 export GROQ_API_KEY=... APIFOOTBALL_KEY=...
 python football_agent/server.py      # http://localhost:8000
 ```
+
+Tests:
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest -q
+```
+
+The Inter variable font in `static/fonts/` is self-hosted under the SIL Open Font License
+(`static/fonts/OFL-Inter.txt`).
 
 ## Running in Docker
 

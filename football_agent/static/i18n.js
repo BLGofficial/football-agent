@@ -18,6 +18,23 @@
     "Запази на Начален Екран": "Save to Home Screen",
     "Groq API: Активен": "Groq API: Active",
     "API-Football: Активен": "API-Football: Active",
+    "Groq API: Проверка…": "Groq API: Checking…",
+    "API-Football: Проверка…": "API-Football: Checking…",
+    "Groq API: Не е конфигуриран": "Groq API: Not configured",
+    "API-Football: Не е конфигуриран": "API-Football: Not configured",
+    "API-Football ключът не е конфигуриран.": "API-Football key is not configured.",
+    "API-Football е временно недостъпен.": "API-Football is temporarily unavailable.",
+    "Мачовете на живо са недостъпни в момента.": "Live matches are unavailable right now.",
+    "Groq ключът не е конфигуриран. Добавете GROQ_API_KEY или въведете ключ по-долу.": "Groq key is not configured. Set GROQ_API_KEY or enter a key below.",
+    "API-Football ключът не е конфигуриран. Добавете APIFOOTBALL_KEY или въведете ключ по-долу.": "API-Football key is not configured. Set APIFOOTBALL_KEY or enter a key below.",
+    // Tab titles (mirrors seo.py VIEW_SEO so the English UI gets English titles).
+    "Квантов +EV Футболен Агент — количествен анализ на футболни пазари": "Quant +EV Football Agent — quantitative football market analysis",
+    "Мачове на живо — резултати, състави и In-Play +EV анализ • Квантов +EV": "Live matches — scores, lineups and in-play +EV analysis • Quant +EV",
+    "Квантов калкулатор — +EV, модел на Шин, Диксън–Коулс и Кели • Квантов +EV": "Quant calculator — +EV, Shin model, Dixon–Coles and Kelly • Quant +EV",
+    "Методология SKILL.MD — количествен анализ на футболни пазари • Квантов +EV": "SKILL.MD methodology — quantitative football market analysis • Quant +EV",
+    "Агентен чат — ИИ консултант за футболни пазари • Квантов +EV": "Agent chat — AI advisor for football markets • Quant +EV",
+    "Архив на анализите — запазени +EV доклади • Квантов +EV": "Analysis archive — saved +EV reports • Quant +EV",
+    "Настройки и API ключове • Квантов +EV": "Settings and API keys • Quant +EV",
     "Мачове на живо • v3 API": "Live matches • v3 API",
     "Отвори меню": "Open menu",
     "Затвори менюто": "Close menu",
@@ -65,6 +82,8 @@
     "Търси отбор или турнир...": "Search team or competition...",
     "Филтрирай мачове на живо": "Filter live matches",
     "API квота: Активна": "API quota: Active",
+    "API квота: Проверка…": "API quota: Checking…",
+    "API квота: Няма ключ": "API quota: No key",
     "↻ Обнови на живо": "↻ Refresh live",
     "Детайли за мача на живо": "Live match details",
     "+EV Доклад (SKILL.MD)": "+EV Report (SKILL.MD)",
@@ -197,8 +216,7 @@
   function updateControl() {
     document.querySelectorAll("#languageSwitcher button").forEach((btn) => btn.classList.toggle("active", btn.dataset.locale === locale));
     document.documentElement.lang = locale === "bg" ? "bg" : "en";
-    const title = document.querySelector("title");
-    if (title) title.textContent = locale === "bg" ? "Квантов +EV Футболен Агент • SKILL.MD & API-Football" : "Quant +EV Football Agent • SKILL.MD & API-Football";
+    // document.title is per-view now; app.js sets it on navigation and on "localechange".
   }
 
   function setLanguage(next) {
