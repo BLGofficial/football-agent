@@ -1006,6 +1006,7 @@ async def run_agent_chat_stream(
 Резюме на SKILL.MD:
 {skill_md[:2200]}"""
 
+    # app.js uploads the same window (CHAT_CONTEXT_MESSAGES); change both together.
     trimmed_history = messages_history[-8:]
     full_msgs = [{"role": "system", "content": sys_prompt}] + trimmed_history
 
