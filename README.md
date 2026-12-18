@@ -45,8 +45,8 @@ remains the default chat/report language and all football names, odds and curren
 | `GET` | `/robots.txt` · `/sitemap.xml` | Crawl rules and indexable views (absolute URLs from `PUBLIC_URL`) |
 | `GET` | `/static/{path}` | Static files; `?v=<hash>` URLs are served `immutable`, gzip-compressed, with ETag |
 | `GET` | `/healthz` | Readiness probe: boot id, uptime, storage state |
-| `GET` | `/api/health` | Service status with masked keys, model, API-Football quota |
-| `POST` | `/api/config` | Update, or test, Groq / API-Football credentials and bankroll |
+| `GET` | `/api/health` | Service status, model, API-Football quota; keys shown as their last 4 characters only |
+| `POST` | `/api/config` | Update, or test, Groq / API-Football credentials and bankroll. Requires `Authorization: Bearer $ADMIN_TOKEN`; refused (`403`) when `ADMIN_TOKEN` is unset |
 | `GET` | `/api/fixtures` | Upcoming fixtures (5-minute cache) |
 | `GET` | `/api/live` | Live matches (`configured: false` without a key; `502` when the provider fails) |
 | `GET` | `/api/live/{fixture_id}` | Deep fixture bundle (stats, lineups, odds) |
@@ -68,6 +68,7 @@ the container image.
 | `GROQ_API_KEY` | yes | Groq API key for modelling and Bulgarian report generation |
 | `APIFOOTBALL_KEY` | yes | API-Football.com key for live data, lineups, odds and crests |
 | `GROQ_MODEL` | no | Defaults to `openai/gpt-oss-120b` |
+| `ADMIN_TOKEN` | no | Long random secret that unlocks `POST /api/config` (the in-app **Настройки** key/bankroll changes). Unset: runtime changes are disabled and keys come only from the environment |
 | `PORT` | no | Listen port, defaults to `8000` |
 | `PUBLIC_URL` | no | Public origin (e.g. `https://example.com`) for canonical, Open Graph and sitemap URLs; defaults to the request host |
 | `FOOTBALL_DATA_DIR` | no | Runtime state directory, defaults to `football_agent/data` |
@@ -76,7 +77,9 @@ the container image.
 
 `.env.example` documents the same set. On first start the server writes `data/config.json`
 from these variables; the in-app **Настройки** screen can override the keys and bankroll at
-runtime.
+runtime once `ADMIN_TOKEN` is set and entered in that screen. Generate one with
+`python -c "import secrets; print(secrets.token_urlsafe(32))"`. The API sends no CORS headers:
+only the app's own origin can call it from a browser.
 
 ### A note on the previous default keys
 

@@ -577,6 +577,17 @@ async function initApp() {
   runCalculator();
 }
 
+/**
+ * Headers for /api/config: the server only accepts changes with the ADMIN_TOKEN as a Bearer token.
+ * Read from the field on each call and never persisted, so a page script can't find it in storage later.
+ */
+function adminHeaders() {
+  const token = document.getElementById("settingsAdminTokenInput")?.value.trim();
+  const headers = { "Content-Type": "application/json" };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  return headers;
+}
+
 function setStatus(dotId, textId, online, text) {
   const dot = document.getElementById(dotId);
   if (dot) {
@@ -1744,7 +1755,7 @@ function bindEvents() {
 
     const resp = await fetch("/api/config", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: adminHeaders(),
       body: JSON.stringify(payload),
     });
     const d = await resp.json();
@@ -1767,7 +1778,7 @@ function bindEvents() {
     msgEl.textContent = "Тестване на връзката с Groq API...";
     const resp = await fetch("/api/config", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: adminHeaders(),
       body: JSON.stringify({ action: "test" }),
     });
     const d = await resp.json();
@@ -1781,7 +1792,7 @@ function bindEvents() {
     msgEl.textContent = "Проверка на статуса и дневната квота в API-Football.com...";
     const resp = await fetch("/api/config", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: adminHeaders(),
       body: JSON.stringify({ action: "test_apifootball" }),
     });
     const d = await resp.json();

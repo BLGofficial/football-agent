@@ -104,6 +104,8 @@
     "Конфигурация на интегрираните API ключове (Groq & API-Football)": "Integrated API Keys (Groq & API-Football)",
     "Запази настройките": "Save settings",
     "Тествай Groq API": "Test Groq API",
+    "Администраторски токен (ADMIN_TOKEN)": "Admin token (ADMIN_TOKEN)",
+    "Нужен за запазване и тест на ключовете": "Required to save and test keys",
     "Провери API-Football квота": "Check API-Football quota",
     "PWA Приложение & Архитектура в Реално Време": "PWA App & Real-time Architecture",
     "Бърз Чат с +EV Агента": "Quick Chat with +EV Agent",
@@ -163,6 +165,9 @@
     ["Активен модел:", "Active model:"],
     ["Настройките са запазени успешно!", "Settings saved successfully!"],
     ["Тестване на връзката с Groq API...", "Testing Groq API connection..."],
+    // Server errors arrive inside composed messages ("Грешка: …"), so they need substring matching.
+    ["Промяната на настройките е изключена. Задайте ADMIN_TOKEN на сървъра.", "Settings changes are disabled. Set ADMIN_TOKEN on the server."],
+    ["Невалиден администраторски токен.", "Invalid admin token."],
     ["Проверка на статуса и дневната квота в API-Football.com...", "Checking API-Football.com status and daily quota..."],
   ];
 
