@@ -7,7 +7,7 @@
   <title>__SEO_TITLE__</title>
   <meta name="description" content="__SEO_DESCRIPTION__" />
   <link rel="canonical" href="__SEO_CANONICAL__" />
-  <meta name="theme-color" content="#070e1e" />
+  <meta name="theme-color" content="#060807" />
   <meta name="color-scheme" content="dark" />
   <meta name="robots" content="index, follow, max-image-preview:large" />
 
@@ -40,18 +40,16 @@
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon-32.png" />
 
-  <!-- Body text is Cyrillic; the Latin subset is discovered via CSS for digits and brand names. -->
-  <link rel="preload" href="/static/fonts/inter-5.3.2-cyrillic-wght.woff2" as="font" type="font/woff2" crossorigin />
+  <!-- Text above the fold is Cyrillic; digits/Latin team names come from the latin subsets. -->
+  <link rel="preload" href="/static/fonts/sofia-sans-cyrillic-wght-normal.8adf9345.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/static/fonts/sofia-sans-extra-condensed-cyrillic-wght-normal.6cbc13af.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/static/fonts/sofia-sans-extra-condensed-latin-wght-normal.4c0443d7.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="/static/styles.css" />
   <link rel="stylesheet" href="/static/i18n.css" />
 </head>
 <body>
   <!-- Амбиентно светлинно платно за истински Glassmorphism ефект -->
-  <div class="ambient-canvas" aria-hidden="true">
-    <div class="ambient-orb orb-emerald"></div>
-    <div class="ambient-orb orb-cyan"></div>
-    <div class="ambient-orb orb-indigo"></div>
-  </div>
+  <div class="ambient-canvas" aria-hidden="true"></div>
 
   <!-- Затъмняващ фон при отворено мобилно меню -->
   <div class="sidebar-backdrop hidden" id="sidebarBackdrop"></div>
@@ -144,6 +142,7 @@
           </button>
           <div class="topbar-titles">
             <h1 class="page-heading" id="topbarTitle">Табло за Количествен Анализ на Футболни Пазари (+EV)</h1>
+            <span class="page-heading-short" id="topbarTitleShort" aria-hidden="true">Табло</span>
             <p class="page-subheading" id="topbarSubtitle">Работен процес SKILL.MD • Данни и емблеми в реално време от API-Football • Валута: Евро (€)</p>
           </div>
         </div>
@@ -237,7 +236,7 @@
               <button type="button" class="btn-link-live" id="openAllLiveBtn">Всички на живо →</button>
             </div>
             <div class="fixtures-chips" id="dashboardLiveChips" aria-busy="true">
-              <span class="sr-only">Зареждане на мачовете на живо с емблеми...</span>
+              <span class="visually-hidden">Зареждане на мачовете на живо с емблеми...</span>
               <span class="skeleton skeleton-chip" aria-hidden="true"></span>
               <span class="skeleton skeleton-chip" aria-hidden="true"></span>
               <span class="skeleton skeleton-chip" aria-hidden="true"></span>
@@ -401,7 +400,8 @@
         </div>
 
         <!-- Детайлен Инспектор на Избран Мач на Живо -->
-        <div class="live-inspector-card glass-card hidden" id="liveMatchInspector">
+        <div class="sheet-backdrop hidden" id="inspectorBackdrop"></div>
+        <div class="live-inspector-card glass-card hidden" id="liveMatchInspector" role="dialog" aria-labelledby="inspectorTitle">
           <div class="inspector-header">
             <h3 id="inspectorTitle">Детайли за мача на живо</h3>
             <div class="inspector-header-btns">
@@ -414,11 +414,10 @@
 
         <!-- Решетка с всички мачове на живо -->
         <div class="live-matches-grid" id="liveMatchesGrid" aria-busy="true">
-          <p class="sr-only">Зареждане на мачовете на живо от API-Football...</p>
-          <div class="skeleton skeleton-card" aria-hidden="true"></div>
-          <div class="skeleton skeleton-card" aria-hidden="true"></div>
-          <div class="skeleton skeleton-card" aria-hidden="true"></div>
-          <div class="skeleton skeleton-card" aria-hidden="true"></div>
+          <p class="visually-hidden">Зареждане на мачовете на живо от API-Football...</p>
+          <div class="skeleton-card" aria-hidden="true"></div>
+          <div class="skeleton-card" aria-hidden="true"></div>
+          <div class="skeleton-card" aria-hidden="true"></div>
         </div>
       </section>
 

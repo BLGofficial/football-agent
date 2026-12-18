@@ -6,6 +6,13 @@
     "Основно меню": "Main menu",
     "ОСНОВЕН РАБОТЕН ПРОЦЕС": "CORE WORKFLOW",
     "Табло за Анализ": "Analysis Dashboard",
+    "Табло": "Dashboard",
+    "На Живо": "Live",
+    "Архив": "Archive",
+    "Настройки": "Settings",
+    "Skill файл": "Skill file",
+    "Над пре-мач линията на Pinnacle": "Above Pinnacle's pre-match line",
+    "Под пре-мач линията на Pinnacle": "Below Pinnacle's pre-match line",
     "Мачове на Живо": "Live Matches",
     "НА ЖИВО": "LIVE",
     "Агентен Чат Бокс": "Agent Chat Box",
@@ -196,7 +203,9 @@
     nodes.forEach((node) => {
       if (!original.has(node)) original.set(node, node.nodeValue);
       const source = original.get(node);
-      node.nodeValue = locale === "bg" ? source : mapText(source);
+      const next = locale === "bg" ? source : mapText(source);
+      // Writing an unchanged value still dirties layout; skip it.
+      if (node.nodeValue !== next) node.nodeValue = next;
     });
     root.querySelectorAll?.(attributes.map((a) => `[${a}]`).join(",")).forEach((el) => {
       attributes.forEach((attr) => {
@@ -204,7 +213,8 @@
         const key = `${attr}:${el.getAttribute(attr)}`;
         if (!el.dataset.bgI18n) el.dataset.bgI18n = el.getAttribute(attr);
         const source = el.dataset.bgI18n;
-        el.setAttribute(attr, locale === "bg" ? source : mapText(source));
+        const next = locale === "bg" ? source : mapText(source);
+        if (el.getAttribute(attr) !== next) el.setAttribute(attr, next);
       });
     });
   }
@@ -239,9 +249,27 @@
     injectControl();
     translate(document.body);
     updateControl();
-    const observer = new MutationObserver((records) => records.forEach((record) => record.addedNodes.forEach((node) => {
-      if (node.nodeType === Node.ELEMENT_NODE) translate(node);
-    })));
+    // Bulgarian is the source language, so new nodes need no work. In English, translate each
+    // batch once in a microtask (still before paint, so no Bulgarian flash) and skip detached nodes.
+    const pending = new Set();
+    let queued = false;
+    const flush = () => {
+      queued = false;
+      pending.forEach((node) => { if (node.isConnected) translate(node); });
+      pending.clear();
+    };
+    const observer = new MutationObserver((records) => {
+      if (locale === "bg") return;
+      records.forEach((record) => record.addedNodes.forEach((node) => {
+        // textContent writes (e.g. the top-bar title on view switch) add bare text nodes.
+        if (node.nodeType === Node.ELEMENT_NODE) pending.add(node);
+        else if (node.nodeType === Node.TEXT_NODE && node.parentElement) pending.add(node.parentElement);
+      }));
+      if (pending.size && !queued) {
+        queued = true;
+        queueMicrotask(flush);
+      }
+    });
     observer.observe(document.body, { childList: true, subtree: true });
   }
 

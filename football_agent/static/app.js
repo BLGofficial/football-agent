@@ -20,30 +20,37 @@ const state = {
 const VIEW_TITLES = {
   dashboard: {
     title: "Табло за Количествен Анализ на Футболни Пазари (+EV)",
+    short: "Табло",
     sub: "Работен процес SKILL.MD • Данни и емблеми в реално време от API-Football • Валута: Евро (€)",
   },
   live: {
     title: "Мачове на Живо в Реално Време (API-Football.com)",
+    short: "На Живо",
     sub: "Официални емблеми, текущи резултати, статистика на живо, стартови 11 и In-Play +EV анализ",
   },
   chat: {
     title: "Агентен Чат Бокс (Groq ИИ + SKILL.MD)",
+    short: "Чат ИИ",
     sub: "Интерактивен количествен консултант и изследовател на футболни мачове в Евро (€)",
   },
   calculator: {
     title: "Квантов Калкулатор (+EV, Модел на Шин, Дъчинг & Диксън–Коулс)",
+    short: "Калкулатор",
     sub: "Директни математически симулации по формулите от Стъпка 2 на SKILL.MD в Евро (€)",
   },
   skill: {
     title: "Вграден Skill Файл (SKILL.MD Спецификация)",
+    short: "Skill файл",
     sub: "Пълната интегрирана методология от Football Betting Market Analysis Skill.pdf",
   },
   history: {
     title: "Архив на Генерираните Анализи и Доклади",
+    short: "Архив",
     sub: "Запазени проучвания на мачове с официални емблеми и +EV разчети в Евро (€)",
   },
   settings: {
     title: "Настройки на Системата и API Ключове (Groq & API-Football)",
+    short: "Настройки",
     sub: "Управление на интегрираните ключове, квоти в реално време и банка в Евро (€)",
   },
 };
@@ -163,30 +170,38 @@ function appendStreamCaret(root) {
   tail.appendChild(caret);
 }
 
+/* Writing on every SSE chunk re-parsed the whole text and forced a layout per chunk
+   (≈14 s of layout for one long chat answer at 4x CPU throttle); ~11 writes/s still reads as live typing. */
+const STREAM_RENDER_MS = 90;
+
 /**
- * Coalesce streamed markdown chunks into at most one render per ~50 ms frame.
- * Re-parsing the whole report on every token made rendering O(n²) and janked phones.
+ * Coalesce streamed markdown chunks into at most one render per STREAM_RENDER_MS.
+ * @param {HTMLElement[]} targets Elements that all show the same streamed text.
+ * @param {() => (void | (() => void))} [beforeWrite] Runs before each write; a returned
+ *   function runs after it, so scroll state can be read before the content grows.
+ * @returns {{ push: (chunk: string) => void, finish: (finalText?: string) => void, abort: () => void, readonly text: string }}
  */
-function createStreamRenderer(targets, onRender) {
+function createStreamRenderer(targets, beforeWrite) {
   let text = "";
   let scheduled = false;
   let lastRender = 0;
   let done = false;
   const render = (withCaret) => {
     const html = renderMarkdown(text);
+    const afterWrite = beforeWrite ? beforeWrite() : null;
     targets.forEach((el) => {
       el.innerHTML = html;
       if (withCaret) appendStreamCaret(el);
     });
     lastRender = performance.now();
-    if (onRender) onRender();
+    if (typeof afterWrite === "function") afterWrite();
   };
   return {
     push(chunk) {
       text += chunk;
       if (scheduled || done) return;
       scheduled = true;
-      const wait = Math.max(0, 50 - (performance.now() - lastRender));
+      const wait = Math.max(0, STREAM_RENDER_MS - (performance.now() - lastRender));
       setTimeout(() => requestAnimationFrame(() => {
         scheduled = false;
         if (!done) render(true);
@@ -227,19 +242,29 @@ function buildCrestProxyUrl(logoUrl, teamName) {
   return "";
 }
 
+/* ESPN serves 500px PNGs (~120 KB each) for crests shown at 22–68px. Its resizer is on the
+   same allow-listed host, so asking for the display size cuts each crest to ~10–15 KB. */
+const CREST_PX = { "crest-xs": 64, "crest-sm": 64, "crest-md": 96, "crest-lg": 160 };
+
+/**
+ * Rewrites an ESPN team-logo URL to a resized variant; other hosts pass through unchanged.
+ * @param {string} logoUrl
+ * @param {number} px
+ * @returns {string}
+ */
+function sizedCrestUrl(logoUrl, px) {
+  const m = /^https:\/\/a\.espncdn\.com(\/i\/teamlogos\/[^?#]+\.png)$/i.exec(String(logoUrl || ""));
+  return m ? `https://a.espncdn.com/combiner/i?img=${m[1]}&w=${px}&h=${px}` : logoUrl;
+}
+
 function teamCrestHtml(logoUrl, teamName, sizeClass = "crest-md") {
   const mono = escapeHtml(getTeamMonogram(teamName));
-  const src = buildCrestProxyUrl(logoUrl, teamName);
+  const px = CREST_PX[sizeClass] || 128;
+  const src = buildCrestProxyUrl(sizedCrestUrl(logoUrl, px), teamName);
   if (!src) {
     return `<span class="team-crest ${sizeClass}" title="${escapeHtml(teamName)}"><span class="crest-monogram">${mono}</span></span>`;
   }
-  return `
-    <span class="team-crest ${sizeClass}" title="${escapeHtml(teamName)}">
-      <img src="${escapeHtml(src)}" alt="${escapeHtml(teamName)}" loading="lazy" decoding="async"
-           onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" />
-      <span class="crest-monogram" style="display:none;">${mono}</span>
-    </span>
-  `;
+  return `<span class="team-crest ${sizeClass}" title="${escapeHtml(teamName)}"><img src="${escapeHtml(src)}" alt="${escapeHtml(teamName)}" width="${px}" height="${px}" loading="lazy" decoding="async" onerror="this.hidden=true;this.nextElementSibling.hidden=false;" /><span class="crest-monogram" hidden>${mono}</span></span>`;
 }
 
 function formatInlineMarkdown(text) {
@@ -325,7 +350,7 @@ function renderMarkdown(mdText) {
       flushList();
       if (!inCodeBlock) {
         inCodeBlock = true;
-        html += '<pre style="background:rgba(5,10,20,0.85);padding:13px;border-radius:9px;overflow-x:auto;margin:10px 0;"><code>';
+        html += '<pre class="md-pre"><code>';
       } else {
         inCodeBlock = false;
         html += "</code></pre>";
@@ -353,7 +378,7 @@ function renderMarkdown(mdText) {
 
     if (/^---+$/.test(trimmed)) {
       flushList();
-      html += '<hr style="border:none;border-top:1px solid rgba(148,187,233,0.18);margin:20px 0;" />';
+      html += '<hr class="md-hr" />';
       continue;
     }
 
@@ -431,6 +456,8 @@ function applyView(viewName) {
 
   const meta = VIEW_TITLES[viewName];
   document.getElementById("topbarTitle").textContent = meta.title;
+  const shortTitle = document.getElementById("topbarTitleShort");
+  if (shortTitle) shortTitle.textContent = meta.short;
   document.getElementById("topbarSubtitle").textContent = meta.sub;
   const docTitle = VIEW_DOC_TITLES[viewName];
   if (docTitle) document.title = window.I18n ? window.I18n.t(docTitle) : docTitle;
@@ -543,8 +570,6 @@ async function initApp() {
     switchView(e.state?.view || viewFromLocation(), { push: false });
   });
 
-  // Декориране на първоначалните статични чипове с емблеми
-  decorateStaticUpcomingChips();
 
   try {
     const hResp = await fetch("/api/health");
@@ -682,99 +707,203 @@ async function loadLiveMatches(forceRefresh = false) {
     }
 
     // 2. Рендериране на пълната решетка в „Мачове на Живо“
-    renderLiveMatchesGrid(true);
+    renderLiveMatchesGrid();
   } catch (err) {
+    liveCards.clear();
+    const grid = document.getElementById("liveMatchesGrid");
+    grid.removeAttribute("aria-busy");
     const msg = `Грешка при зареждане на мачовете на живо: ${err.message}`;
-    document.getElementById("liveMatchesGrid").innerHTML = emptyStateHtml(msg);
+    grid.innerHTML = emptyStateHtml(msg);
     document.getElementById("dashboardLiveChips").innerHTML = `<span class="loading-inline-text">${escapeHtml(msg)}</span>`;
   } finally {
     if (refreshBtn) refreshBtn.disabled = false;
   }
 }
 
-function renderLiveMatchesGrid(animate = false) {
-  const grid = document.getElementById("liveMatchesGrid");
-  const filterQ = (document.getElementById("liveFilterInput")?.value || "").trim().toLowerCase();
+/* Live grid is keyed by fixture_id: a refresh patches only what changed (score, minute, clock)
+   and the search box only toggles `hidden`, so crests are never re-created or re-decoded. */
+const liveCards = new Map();
+const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  const filtered = state.liveMatches.filter((m) => {
-    if (!filterQ) return true;
-    const hay = `${m.home_bg} ${m.away_bg} ${m.home_en} ${m.away_en} ${m.league_bg} ${m.country_bg}`.toLowerCase();
-    return hay.includes(filterQ);
-  });
+function matchClock(m) {
+  const minute = parseInt(String(m.minute_str || "").replace(/[^\d]/g, ""), 10);
+  return Number.isFinite(minute) ? Math.min(1, minute / 90) : 0;
+}
 
-  if (filtered.length === 0) {
-    grid.innerHTML = emptyStateHtml(
-      state.liveMatches.length === 0 ? "В момента няма активни срещи на живо." : "Няма намерени мачове на живо по зададения филтър."
-    );
-    return;
+function liveMetaLine(m) {
+  const lastEv = m.events && m.events.length > 0 ? m.events[m.events.length - 1] : null;
+  if (m.referee) return `Съдия: ${m.referee}`;
+  return lastEv ? `${lastEv.minute} ${lastEv.type_bg} – ${lastEv.player}` : `Полувреме: ${m.halftime_score}`;
+}
+
+function liveSearchText(m) {
+  return `${m.home_bg} ${m.away_bg} ${m.home_en} ${m.away_en} ${m.league_bg} ${m.country_bg}`.toLowerCase();
+}
+
+function buildLiveCard(m) {
+  const card = document.createElement("article");
+  card.className = "live-match-card";
+  card.dataset.fid = String(m.fixture_id);
+  const lgLogo = m.league_logo
+    ? `<img class="lmc-league-logo" src="${escapeHtml(buildCrestProxyUrl(m.league_logo, ""))}" alt="" width="16" height="16" loading="lazy" decoding="async" onerror="this.hidden=true" />`
+    : "";
+  card.innerHTML = `
+    <div class="lmc-top">
+      <div class="lmc-league-wrap">
+        ${lgLogo}
+        <span class="lmc-league">${escapeHtml(m.country_bg)} • ${escapeHtml(m.league_bg)}</span>
+      </div>
+      <span class="lmc-minute-badge"><span class="live-red-dot"></span><span data-f="minute">${escapeHtml(m.status_bg)} ${escapeHtml(m.minute_str)}</span></span>
+    </div>
+    <div class="lmc-scoreboard" style="--clock:${matchClock(m).toFixed(3)}">
+      <div class="lmc-team">
+        ${teamCrestHtml(m.home_logo, m.home_bg, "crest-md")}
+        <span class="lmc-team-name">${escapeHtml(m.home_bg)}</span>
+      </div>
+      <div class="lmc-score" aria-label="${escapeHtml(`${m.goals_home ?? 0}:${m.goals_away ?? 0}`)}"><span class="lmc-goal" data-f="gh">${m.goals_home ?? 0}</span><span class="lmc-sep">:</span><span class="lmc-goal" data-f="ga">${m.goals_away ?? 0}</span></div>
+      <div class="lmc-team away">
+        <span class="lmc-team-name">${escapeHtml(m.away_bg)}</span>
+        ${teamCrestHtml(m.away_logo, m.away_bg, "crest-md")}
+      </div>
+    </div>
+    <div class="lmc-meta">
+      <span>Стадион: ${escapeHtml(m.venue_name || m.city || "Официален")}</span>
+      <span data-f="meta">${escapeHtml(liveMetaLine(m))}</span>
+    </div>
+    <div class="lmc-actions">
+      <button type="button" class="btn-utility" data-action="inspect">Статистика &amp; Състави</button>
+      <button type="button" class="btn-utility accent" data-action="analyze">+EV Анализ (SKILL.MD)</button>
+    </div>
+  `;
+  return card;
+}
+
+function flash(el, keyframes, duration) {
+  if (prefersReducedMotion() || typeof el.animate !== "function") return;
+  el.animate(keyframes, { duration, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+}
+
+function patchLiveCard(entry, m) {
+  const { el, m: prev } = entry;
+  const q = (f) => el.querySelector(`[data-f="${f}"]`);
+  const minuteText = `${m.status_bg} ${m.minute_str}`;
+  if (minuteText !== `${prev.status_bg} ${prev.minute_str}`) {
+    q("minute").textContent = minuteText;
+    el.querySelector(".lmc-scoreboard").style.setProperty("--clock", matchClock(m).toFixed(3));
   }
+  let scored = false;
+  [["gh", "goals_home"], ["ga", "goals_away"]].forEach(([f, key]) => {
+    if ((m[key] ?? 0) === (prev[key] ?? 0)) return;
+    const span = q(f);
+    span.textContent = m[key] ?? 0;
+    flash(span, [
+      { transform: "scale(1)", color: "#e8efea" },
+      { transform: "scale(1.3)", color: "#c8f23a", offset: 0.18 },
+      { transform: "scale(1)", color: "#e8efea" },
+    ], 1200);
+    scored = true;
+  });
+  if (scored) {
+    el.querySelector(".lmc-score").setAttribute("aria-label", `${m.goals_home ?? 0}:${m.goals_away ?? 0}`);
+    flash(el, [{ borderColor: "#c8f23a" }, { borderColor: "rgba(214, 236, 222, 0.08)" }], 1400);
+  }
+  const meta = liveMetaLine(m);
+  if (meta !== liveMetaLine(prev)) q("meta").textContent = meta;
+  entry.m = m;
+}
 
-  const frag = document.createDocumentFragment();
-  filtered.forEach((m) => {
-    const card = document.createElement("div");
-    card.className = "live-match-card";
-    const lgLogo = m.league_logo
-      ? `<img class="lmc-league-logo" src="${escapeHtml(buildCrestProxyUrl(m.league_logo, ""))}" alt="" loading="lazy" decoding="async" onerror="this.style.display='none'" />`
-      : "";
-    const lastEv = m.events && m.events.length > 0 ? m.events[m.events.length - 1] : null;
-    const evLine = lastEv
-      ? `${lastEv.minute} ${lastEv.type_bg} – ${lastEv.player}`
-      : `Полувреме: ${m.halftime_score}`;
+function renderLiveMatchesGrid() {
+  const grid = document.getElementById("liveMatchesGrid");
+  grid.removeAttribute("aria-busy");
+  if (liveCards.size === 0) grid.innerHTML = "";
 
-    card.innerHTML = `
-      <div class="lmc-top">
-        <div class="lmc-league-wrap">
-          ${lgLogo}
-          <span class="lmc-league">${escapeHtml(m.country_bg)} • ${escapeHtml(m.league_bg)}</span>
-        </div>
-        <span class="lmc-minute-badge"><span class="live-red-dot"></span> ${escapeHtml(m.status_bg)} ${escapeHtml(m.minute_str)}</span>
-      </div>
-      <div class="lmc-scoreboard">
-        <div class="lmc-team">
-          ${teamCrestHtml(m.home_logo, m.home_bg, "crest-md")}
-          <span class="lmc-team-name">${escapeHtml(m.home_bg)}</span>
-        </div>
-        <div class="lmc-score">${m.goals_home ?? 0} : ${m.goals_away ?? 0}</div>
-        <div class="lmc-team away">
-          <span class="lmc-team-name">${escapeHtml(m.away_bg)}</span>
-          ${teamCrestHtml(m.away_logo, m.away_bg, "crest-md")}
-        </div>
-      </div>
-      <div class="lmc-meta">
-        <span>Стадион: ${escapeHtml(m.venue_name || m.city || "Официален")}</span>
-        <span>${escapeHtml(m.referee ? "Съдия: " + m.referee : evLine)}</span>
-      </div>
-      <div class="lmc-actions">
-        <button type="button" class="btn-utility inspect-live-btn">Статистика &amp; Състави</button>
-        <button type="button" class="btn-utility accent analyze-live-btn">+EV Анализ (SKILL.MD)</button>
-      </div>
-    `;
-
-    card.querySelector(".inspect-live-btn").addEventListener("click", () => {
-      openLiveMatchInspector(m.fixture_id, m.label_bg);
-    });
-    card.querySelector(".analyze-live-btn").addEventListener("click", () => {
-      document.getElementById("matchQueryInput").value = m.label_bg;
-      startMatchWorkflow(m.label_bg, m.fixture_id);
-    });
-
-    frag.appendChild(card);
+  const ids = state.liveMatches.map((m) => String(m.fixture_id));
+  const keep = new Set(ids);
+  liveCards.forEach((entry, id) => {
+    if (!keep.has(id)) {
+      entry.el.remove();
+      liveCards.delete(id);
+    }
   });
 
-  grid.innerHTML = "";
-  grid.appendChild(frag);
-  // Typing in the filter re-renders constantly; only fresh data animates in.
-  if (animate) staggerIn(grid, `grid-${state.liveMatches.length}-${Date.now()}`);
-  else grid.classList.remove("stagger-in");
+  state.liveMatches.forEach((m) => {
+    const id = String(m.fixture_id);
+    const entry = liveCards.get(id);
+    if (entry) patchLiveCard(entry, m);
+    else liveCards.set(id, { el: buildLiveCard(m), m });
+  });
+
+  // Re-insert only when the order or membership actually changed.
+  const current = Array.from(grid.querySelectorAll(":scope > .live-match-card"), (el) => el.dataset.fid);
+  if (current.join("|") !== ids.join("|")) {
+    const frag = document.createDocumentFragment();
+    ids.forEach((id) => frag.appendChild(liveCards.get(id).el));
+    grid.prepend(frag);
+  }
+  applyLiveFilter();
+}
+
+function applyLiveFilter() {
+  const grid = document.getElementById("liveMatchesGrid");
+  const q = (document.getElementById("liveFilterInput")?.value || "").trim().toLowerCase();
+  let shown = 0;
+  liveCards.forEach(({ el, m }) => {
+    const match = !q || liveSearchText(m).includes(q);
+    if (el.hidden === match) el.hidden = !match;
+    if (match) shown += 1;
+  });
+
+  let empty = document.getElementById("liveGridEmpty");
+  if (shown === 0) {
+    const msg = state.liveMatches.length === 0
+      ? "В момента няма активни срещи на живо."
+      : "Няма намерени мачове на живо по зададения филтър.";
+    if (!empty) {
+      empty = document.createElement("div");
+      empty.id = "liveGridEmpty";
+      grid.appendChild(empty);
+    }
+    // Typing in the filter re-runs this per key; rewrite only when the message changes.
+    if (empty.dataset.msg !== msg) {
+      empty.dataset.msg = msg;
+      empty.innerHTML = emptyStateHtml(msg);
+    }
+  } else if (empty) {
+    empty.remove();
+  }
+}
+
+const isCompactLayout = () => window.matchMedia("(max-width: 880px)").matches;
+
+function priceDrift(value, ref) {
+  if (!ref) return "";
+  if (value > ref + 0.004) return `<span class="drift up" title="Над пре-мач линията на Pinnacle">▲</span>`;
+  if (value < ref - 0.004) return `<span class="drift down" title="Под пре-мач линията на Pinnacle">▼</span>`;
+  return "";
+}
+
+function priceRow(label, odds, ref, rowClass = "") {
+  const cells = ["k1", "kx", "k2"]
+    .map((k) => `<span class="price-cell">${odds[k].toFixed(2)}${priceDrift(odds[k], ref && ref[k])}</span>`)
+    .join("");
+  return `<div class="price-row ${rowClass}"><span class="price-book">${label}</span>${cells}</div>`;
+}
+
+function closeLiveMatchInspector() {
+  hideEl(document.getElementById("liveMatchInspector"));
+  hideEl(document.getElementById("inspectorBackdrop"));
 }
 
 async function openLiveMatchInspector(fixtureId, labelBg) {
   const inspector = document.getElementById("liveMatchInspector");
   const bodyEl = document.getElementById("inspectorBody");
   showEl(inspector);
+  showEl(document.getElementById("inspectorBackdrop"));
   document.getElementById("inspectorTitle").textContent = `Инспектор на Живо: ${labelBg}`;
   bodyEl.innerHTML = `<p class="loading-inline-text">Извличане на емблеми, статистика, официални стартови състави и коефициенти...</p>`;
-  inspector.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  // On phones the inspector is a fixed bottom sheet; scrolling the page under it would only jump.
+  if (!isCompactLayout()) inspector.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  else inspector.scrollTop = 0;
 
   state.inspectedFixture = { fixture_id: fixtureId, label_bg: labelBg };
 
@@ -782,20 +911,23 @@ async function openLiveMatchInspector(fixtureId, labelBg) {
     const resp = await fetch(`/api/live/${encodeURIComponent(fixtureId)}`);
     const d = await resp.json();
     if (!d.ok) {
-      bodyEl.innerHTML = `<p style="color:var(--accent-rose-bright);">Няма детайлни данни за този мач.</p>`;
+      bodyEl.innerHTML = `<p class="text-error">Няма детайлни данни за този мач.</p>`;
       return;
     }
     updateAfQuotaBadges(d.quota);
 
     const c = d.card || {};
-    // Хедър табло с емблеми
     const scoreboardBanner = `
-      <div class="lmc-scoreboard" style="margin-bottom:16px;">
+      <div class="lmc-top insp-scoreboard-top">
+        <span class="lmc-league">${escapeHtml([c.country_bg, c.league_bg].filter(Boolean).join(" • "))}</span>
+        <span class="lmc-minute-badge"><span class="live-red-dot"></span>${escapeHtml(`${c.status_bg || ""} ${c.minute_str || ""}`.trim())}</span>
+      </div>
+      <div class="lmc-scoreboard insp-scoreboard" style="--clock:${matchClock(c).toFixed(3)}">
         <div class="lmc-team">
           ${teamCrestHtml(c.home_logo, c.home_bg, "crest-md")}
           <span class="lmc-team-name">${escapeHtml(c.home_bg)}</span>
         </div>
-        <div class="lmc-score">${c.goals_home ?? 0} : ${c.goals_away ?? 0} <small style="font-size:12px;color:#fda4af;margin-left:6px;">${escapeHtml(c.minute_str || c.status_bg)}</small></div>
+        <div class="lmc-score"><span class="lmc-goal">${c.goals_home ?? 0}</span><span class="lmc-sep">:</span><span class="lmc-goal">${c.goals_away ?? 0}</span></div>
         <div class="lmc-team away">
           <span class="lmc-team-name">${escapeHtml(c.away_bg)}</span>
           ${teamCrestHtml(c.away_logo, c.away_bg, "crest-md")}
@@ -803,7 +935,6 @@ async function openLiveMatchInspector(fixtureId, labelBg) {
       </div>
     `;
 
-    // 1. Статистика прогрес барове
     let statsHtml = "";
     if (d.statistics && d.statistics.length > 0) {
       statsHtml = d.statistics
@@ -818,7 +949,7 @@ async function openLiveMatchInspector(fixtureId, labelBg) {
             <div class="stat-bar-row">
               <div class="stat-bar-labels">
                 <strong>${escapeHtml(s.home)}</strong>
-                <span style="color:var(--text-secondary);">${escapeHtml(s.label_bg)}</span>
+                <span>${escapeHtml(s.label_bg)}</span>
                 <strong>${escapeHtml(s.away)}</strong>
               </div>
               <div class="stat-bar-track">
@@ -833,63 +964,60 @@ async function openLiveMatchInspector(fixtureId, labelBg) {
       statsHtml = `<p class="loading-inline-text">Статистиката на живо за тази среща се обновява.</p>`;
     }
 
-    // 2. Коефициенти на живо + Pinnacle / Betano / Bet365
+    // Price board: live line first, drift arrows against Pinnacle's pre-match price.
     const pmBooks = (d.prematch_odds || {}).books_1x2 || {};
     const lo = d.live_odds || {};
-    let oddsHtml = `<div class="md-table-wrap"><table class="md-table"><thead><tr><th>Букмейкър</th><th>1</th><th>X</th><th>2</th></tr></thead><tbody>`;
+    let oddsHtml = `<div class="price-board"><div class="price-row"><span></span><span class="price-head">1</span><span class="price-head">X</span><span class="price-head">2</span></div>`;
     if (lo.live_1x2) {
-      oddsHtml += `<tr><td><strong style="color:#fda4af;">На Живо (${escapeHtml(c.minute_str)})</strong></td><td><strong>${lo.live_1x2.k1.toFixed(2)}</strong></td><td><strong>${lo.live_1x2.kx.toFixed(2)}</strong></td><td><strong>${lo.live_1x2.k2.toFixed(2)}</strong></td></tr>`;
+      oddsHtml += priceRow(`На Живо (${escapeHtml(c.minute_str)})`, lo.live_1x2, pmBooks.Pinnacle, "is-live");
     }
     ["Pinnacle", "Betano", "Bet365", "Betfair"].forEach((bn) => {
-      if (pmBooks[bn]) {
-        oddsHtml += `<tr><td>${escapeHtml(bn)} (Пре-мач)</td><td>${pmBooks[bn].k1.toFixed(2)}</td><td>${pmBooks[bn].kx.toFixed(2)}</td><td>${pmBooks[bn].k2.toFixed(2)}</td></tr>`;
-      }
+      if (pmBooks[bn]) oddsHtml += priceRow(`${escapeHtml(bn)} (Пре-мач)`, pmBooks[bn], null);
     });
-    oddsHtml += `</tbody></table></div>`;
+    oddsHtml += `</div>`;
 
     if (lo.live_goals_line && lo.live_goals_line.length > 0) {
-      oddsHtml += `<p style="font-size:12.5px;color:var(--text-secondary);margin-top:6px;"><strong>Голлиния на живо:</strong> ${lo.live_goals_line.map((x) => `${escapeHtml(x.value)} ${escapeHtml(x.line)} @ <strong>${x.odd}</strong>`).join(" • ")}</p>`;
+      oddsHtml += `<p class="insp-lines"><strong>Голлиния на живо:</strong> ${lo.live_goals_line.map((x) => `${escapeHtml(x.value)} ${escapeHtml(x.line)} @ <strong>${escapeHtml(x.odd)}</strong>`).join(" • ")}</p>`;
     }
     if (lo.live_asian_handicap && lo.live_asian_handicap.length > 0) {
-      oddsHtml += `<p style="font-size:12.5px;color:var(--text-secondary);margin-top:4px;"><strong>Азиатски хендикап на живо:</strong> ${lo.live_asian_handicap.map((x) => `${escapeHtml(x.value)} (${escapeHtml(x.line)}) @ <strong>${x.odd}</strong>`).join(" • ")}</p>`;
+      oddsHtml += `<p class="insp-lines"><strong>Азиатски хендикап на живо:</strong> ${lo.live_asian_handicap.map((x) => `${escapeHtml(x.value)} (${escapeHtml(x.line)}) @ <strong>${escapeHtml(x.odd)}</strong>`).join(" • ")}</p>`;
     }
 
-    // 3. Официални Стартови Състави с емблеми
     let lineupsHtml = "";
     if (d.lineups && d.lineups.length >= 2) {
       lineupsHtml =
-        `<div class="quant-two-col" style="margin-top:14px;">` +
+        `<div class="lineups-grid">` +
         d.lineups
           .map(
             (lu, idx) => `
-          <div style="background:rgba(7,13,26,0.72);padding:14px 16px;border-radius:12px;border:1px solid var(--glass-border);">
-            <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
+          <div class="lineup-card">
+            <div class="lineup-head">
               ${teamCrestHtml(lu.team_logo || (idx === 0 ? c.home_logo : c.away_logo), lu.team_bg, "crest-sm")}
               <div>
-                <strong style="color:#6ee7b7;display:block;">${escapeHtml(lu.team_bg)} (${escapeHtml(lu.formation || "-")})</strong>
-                <span style="font-size:12px;color:var(--text-secondary);">Треньор: ${escapeHtml(lu.coach || "-")}</span>
+                <strong class="lineup-team">${escapeHtml(lu.team_bg)} (${escapeHtml(lu.formation || "-")})</strong>
+                <span class="lineup-coach">Треньор: ${escapeHtml(lu.coach || "-")}</span>
               </div>
             </div>
-            <div style="font-size:12.8px;color:var(--text-body);line-height:1.58;">${lu.startXI.map(escapeHtml).join(" • ")}</div>
+            <div class="lineup-xi">${lu.startXI.map(escapeHtml).join(" • ")}</div>
           </div>`
           )
           .join("") +
         `</div>`;
     } else {
-      lineupsHtml = `<p class="loading-inline-text" style="margin-top:10px;">Официалните стартови състави все още не са публикувани.</p>`;
+      lineupsHtml = `<p class="loading-inline-text mt-12">Официалните стартови състави все още не са публикувани.</p>`;
     }
 
     bodyEl.innerHTML = `
       ${scoreboardBanner}
       <div class="quant-two-col">
         <div>
-          <h4 style="margin-bottom:10px;color:#7dd3fc;">Статистика в реално време</h4>
+          <h4 class="insp-section-title">Статистика в реално време</h4>
           ${statsHtml}
         </div>
         <div>
-          <h4 style="margin-bottom:10px;color:#6ee7b7;">Коефициенти на Живо &amp; Остри Линии</h4>
+          <h4 class="insp-section-title">Коефициенти на Живо &amp; Остри Линии</h4>
           ${oddsHtml}
-          <div style="margin-top:10px;font-size:12.5px;color:var(--text-secondary);">
+          <div class="insp-meta">
             <strong>Главен съдия:</strong> ${escapeHtml(c.referee || "Не е обявен")} • <strong>Стадион:</strong> ${escapeHtml(c.venue_name || "-")} (${escapeHtml(c.city || "-")})
           </div>
         </div>
@@ -897,7 +1025,7 @@ async function openLiveMatchInspector(fixtureId, labelBg) {
       ${lineupsHtml}
     `;
   } catch (err) {
-    bodyEl.innerHTML = `<p style="color:var(--accent-rose-bright);">Грешка: ${escapeHtml(err.message)}</p>`;
+    bodyEl.innerHTML = `<p class="text-error">Грешка: ${escapeHtml(err.message)}</p>`;
   }
 }
 
@@ -905,7 +1033,9 @@ async function loadUpcomingFixtures() {
   try {
     const resp = await fetch("/api/fixtures");
     const data = await resp.json();
-    if (data.ok && Array.isArray(data.fixtures) && data.fixtures.length > 0) {
+    if (!(data.ok && Array.isArray(data.fixtures) && data.fixtures.length > 0)) {
+      decorateStaticUpcomingChips();
+    } else {
       const box = document.getElementById("upcomingFixturesChips");
       box.innerHTML = "";
       data.fixtures.slice(0, 6).forEach((fx) => {
@@ -926,7 +1056,10 @@ async function loadUpcomingFixtures() {
       });
       staggerIn(box, "fixtures");
     }
-  } catch (_) {}
+  } catch (_) {
+    // Static chips stay usable offline; crests are only worth fetching when nothing replaces them.
+    decorateStaticUpcomingChips();
+  }
 }
 
 async function loadSkillSpec() {
@@ -969,16 +1102,16 @@ async function loadHistoryList() {
       card.innerHTML = `
         <div class="history-card-top">
           <span class="eyebrow-tag">${escapeHtml(item.competition || "Футболен двубой")}</span>
-          <small style="color:var(--text-muted);font-family:var(--font-mono);">${escapeHtml(item.created_at)}</small>
+          <small class="history-date">${escapeHtml(item.created_at)}</small>
         </div>
         <div class="history-teams-line">
           ${teamCrestHtml(item.home_logo || mm.home_logo, hName, "crest-sm")}
           <h4>${escapeHtml(item.match_title)}</h4>
           ${teamCrestHtml(item.away_logo || mm.away_logo, aName, "crest-sm")}
         </div>
-        <div style="font-size:13px;color:var(--text-secondary);">
+        <div class="history-pick">
           Топ селекция: <strong>${escapeHtml(item.best_bet)}</strong>
-          <span class="${item.best_ev >= 0 ? "ev-pos-pill" : "ev-neg-pill"}" style="margin-left:6px;">${evSign}${Number(item.best_ev).toFixed(2)}% EV</span>
+          <span class="${item.best_ev >= 0 ? "ev-pos-pill" : "ev-neg-pill"}">${evSign}${Number(item.best_ev).toFixed(2)}% EV</span>
         </div>
         <div class="history-card-actions">
           <button class="btn-utility accent open-hist-btn">Отвори доклада</button>
@@ -1072,6 +1205,41 @@ async function consumeSsePost(url, payload, onEvent) {
   }
 }
 
+/* Follow the stream only if the reader is already at the bottom; never yank them back up. */
+function isPinnedToBottom(el) {
+  return el.scrollHeight - el.scrollTop - el.clientHeight < 96;
+}
+
+/**
+ * Animates a number in an element once (the analysis reveal). Skipped under reduced motion.
+ * @param {HTMLElement} el
+ * @param {number} to
+ * @param {(v: number) => string} format
+ */
+function countUp(el, to, format) {
+  if (!el || prefersReducedMotion() || !Number.isFinite(to)) return;
+  const t0 = performance.now();
+  const dur = 700;
+  const step = (t) => {
+    const p = Math.min(1, (t - t0) / dur);
+    el.textContent = format(to * (1 - Math.pow(1 - p, 3)));
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+function playResultsReveal() {
+  const box = document.getElementById("analysisResultsContainer");
+  if (prefersReducedMotion()) return;
+  box.classList.add("is-revealing");
+  const topEv = box.querySelector(".kpi-value.emerald");
+  if (topEv && topEv.dataset.ev) {
+    const ev = parseFloat(topEv.dataset.ev);
+    countUp(topEv, ev, (v) => `${ev > 0 ? "+" : ""}${v.toFixed(2)}% EV`);
+  }
+  setTimeout(() => box.classList.remove("is-revealing"), 1100);
+}
+
 function setStepNodes(activeStep, completedAll = false) {
   for (let i = 1; i <= 4; i++) {
     const el = document.getElementById(`stepNode${i}`);
@@ -1093,22 +1261,27 @@ function appendWorkflowLog(text) {
   box.scrollTop = box.scrollHeight;
 }
 
+const CUSTOM_ODDS_FIELDS = {
+  pinnacle_1: "custPin1",
+  pinnacle_x: "custPinX",
+  pinnacle_2: "custPin2",
+  local_1: "custLoc1",
+  local_x: "custLocX",
+  local_2: "custLoc2",
+  soft_1: "custSoft1",
+  soft_x: "custSoftX",
+  soft_2: "custSoft2",
+};
+
+/* Only filled fields are sent: the deployed backend calls float() on every key present and
+   crashed with "float() argument must be ... not 'NoneType'" when empty fields went up as null. */
 function collectCustomOdds() {
-  const g = (id) => {
+  const out = {};
+  Object.entries(CUSTOM_ODDS_FIELDS).forEach(([key, id]) => {
     const v = parseFloat(document.getElementById(id).value);
-    return Number.isFinite(v) && v > 1.01 ? v : null;
-  };
-  return {
-    pinnacle_1: g("custPin1"),
-    pinnacle_x: g("custPinX"),
-    pinnacle_2: g("custPin2"),
-    local_1: g("custLoc1"),
-    local_x: g("custLocX"),
-    local_2: g("custLoc2"),
-    soft_1: g("custSoft1"),
-    soft_x: g("custSoftX"),
-    soft_2: g("custSoft2"),
-  };
+    if (Number.isFinite(v) && v > 1.01) out[key] = v;
+  });
+  return out;
 }
 
 async function startMatchWorkflow(matchText, fixtureId = null) {
@@ -1124,9 +1297,9 @@ async function startMatchWorkflow(matchText, fixtureId = null) {
   document.getElementById("analysisResultsContainer").classList.remove("hidden");
   document.getElementById("workflowLogsBox").innerHTML = "";
   document.getElementById("matchHeroBanner").innerHTML = `
-    <div style="text-align:center;color:var(--text-secondary);font-size:14px;">
+    <p class="mhb-loading">
       Зареждане на официални емблеми, стартови състави и пазарни линии за <strong>${escapeHtml(matchText)}</strong>...
-    </div>
+    </p>
   `;
   document.getElementById("reportMarkdownBody").innerHTML =
     `<p class="loading-inline-text">Извличане на данни от API-Football и генериране на българския доклад чрез Groq в Евро (€)...</p>`;
@@ -1147,6 +1320,7 @@ async function startMatchWorkflow(matchText, fixtureId = null) {
 
   const reportBody = document.getElementById("reportMarkdownBody");
   const reportStream = createStreamRenderer([reportBody]);
+  let renderedQuantJson = "";
 
   try {
     await consumeSsePost(
@@ -1167,6 +1341,8 @@ async function startMatchWorkflow(matchText, fixtureId = null) {
             report_markdown: "",
           };
           renderQuantSections(ev.match_meta, ev.quant);
+          renderedQuantJson = JSON.stringify(ev.quant);
+          playResultsReveal();
           updateChatContextBadge();
           appendWorkflowLog("Количественият модел (Шин, Диксън–Коулс, Дъчинг, 1/4 Кели в €) е изчислен.");
         } else if (ev.type === "report_chunk") {
@@ -1182,7 +1358,11 @@ async function startMatchWorkflow(matchText, fixtureId = null) {
             report_markdown: ev.report_markdown,
           };
           reportStream.finish(ev.report_markdown);
-          renderQuantSections(ev.match_meta, ev.quant);
+          // Re-render (and re-reveal) only if the final numbers differ from the quant_data pass.
+          if (JSON.stringify(ev.quant) !== renderedQuantJson) {
+            renderQuantSections(ev.match_meta, ev.quant);
+            if (!renderedQuantJson) playResultsReveal();
+          }
           updateChatContextBadge();
           loadHistoryList();
           appendWorkflowLog("Верификацията по Секция 4 на SKILL.MD премина успешно.");
@@ -1190,14 +1370,14 @@ async function startMatchWorkflow(matchText, fixtureId = null) {
           reportStream.abort();
           appendWorkflowLog(`ГРЕШКА: ${ev.message}`);
           document.getElementById("workflowPhaseTitle").textContent = "Възникна грешка при анализа";
-          document.getElementById("reportMarkdownBody").innerHTML = `<p style="color:var(--accent-rose-bright);">${escapeHtml(ev.message)}</p>`;
+          reportBody.innerHTML = `<p class="text-error">${escapeHtml(ev.message)}</p>`;
         }
       }
     );
   } catch (err) {
     reportStream.abort();
     appendWorkflowLog(`Грешка: ${err.message}`);
-    document.getElementById("reportMarkdownBody").innerHTML = `<p style="color:var(--accent-rose-bright);">Грешка при свързване: ${escapeHtml(err.message)}</p>`;
+    reportBody.innerHTML = `<p class="text-error">Грешка при свързване: ${escapeHtml(err.message)}</p>`;
   } finally {
     clearInterval(state.timerInterval);
     state.isAnalyzing = false;
@@ -1236,7 +1416,7 @@ function renderQuantSections(matchMeta, quant) {
   document.getElementById("matchHeroBanner").innerHTML = `
     <div class="mhb-top-meta">
       <span class="mhb-comp-pill">
-        ${matchMeta.league_logo ? `<img src="${escapeHtml(buildCrestProxyUrl(matchMeta.league_logo, ""))}" width="16" height="16" alt="" style="border-radius:3px;background:#fff;padding:1px;" onerror="this.style.display='none'" />` : ""}
+        ${matchMeta.league_logo ? `<img class="mhb-league-logo" src="${escapeHtml(buildCrestProxyUrl(matchMeta.league_logo, ""))}" width="16" height="16" alt="" onerror="this.hidden=true" />` : ""}
         ${escapeHtml(matchMeta.competition_bg || "Футболен двубой")} • ${escapeHtml(matchMeta.round_stage_bg || "")}
       </span>
       <span>
@@ -1272,7 +1452,7 @@ function renderQuantSections(matchMeta, quant) {
   document.getElementById("kpiCardsGrid").innerHTML = `
     <div class="kpi-card highlight-ev">
       <div class="kpi-label">Топ +EV Препоръка</div>
-      <div class="kpi-value emerald">${topBet.ev_pct > 0 ? "+" : ""}${topBet.ev_pct.toFixed(2)}% EV</div>
+      <div class="kpi-value emerald" data-ev="${topBet.ev_pct}">${topBet.ev_pct > 0 ? "+" : ""}${topBet.ev_pct.toFixed(2)}% EV</div>
       <div class="kpi-sub"><strong>${escapeHtml(topBet.short_selection || topBet.selection)}</strong> @ ${topBet.k_available.toFixed(2)} (${escapeHtml(topBet.bookmaker)})</div>
     </div>
     <div class="kpi-card">
@@ -1307,13 +1487,10 @@ function renderQuantSections(matchMeta, quant) {
     hmHtml += `<tr><th>${i} г.</th>`;
     for (let j = 0; j <= 5; j++) {
       const val = grid[i][j];
-      const alpha = Math.min(0.76, Math.max(0.06, (val / maxCell) * 0.72));
-      const bg = i > j
-        ? `rgba(16, 185, 129, ${alpha.toFixed(2)})`
-        : i === j
-        ? `rgba(56, 189, 248, ${alpha.toFixed(2)})`
-        : `rgba(245, 158, 11, ${alpha.toFixed(2)})`;
-      hmHtml += `<td style="background:${bg};color:#ffffff;font-weight:${val >= 7 ? "800" : "500"};">${val.toFixed(2)}%</td>`;
+      // Home win / draw / away win cells; intensity is the share of the most likely score.
+      const alpha = Math.min(0.6, Math.max(0.05, (val / maxCell) * 0.6));
+      const side = i > j ? "hm-h" : i === j ? "hm-d" : "hm-a";
+      hmHtml += `<td class="${side}${val >= 7 ? " hm-top" : ""}" style="--a:${alpha.toFixed(2)}">${val.toFixed(2)}%</td>`;
     }
     hmHtml += `</tr>`;
   }
@@ -1380,10 +1557,10 @@ function renderQuantSections(matchMeta, quant) {
     .map(
       (c) => `
       <div class="checklist-item">
-        <div class="check-icon">${c.passed ? "✓" : "!"}</div>
+        <div class="check-icon${c.passed ? "" : " is-warn"}">${c.passed ? "✓" : "!"}</div>
         <div>
-          <strong style="display:block;font-size:13.8px;color:#ffffff;">${escapeHtml(c.dimension)}</strong>
-          <span style="font-size:12.8px;color:var(--text-body);">${escapeHtml(c.detail)}</span>
+          <strong class="checklist-title">${escapeHtml(c.dimension)}</strong>
+          <span class="checklist-detail">${escapeHtml(c.detail)}</span>
         </div>
       </div>`
     )
@@ -1431,36 +1608,42 @@ async function sendChatPrompt(userText) {
   const mainAssistantContent = appendChatMessage(mainBox, "assistant", "<em>Генериране на отговор чрез Groq...</em>", false);
   const drawerAssistantContent = appendChatMessage(drawerBox, "assistant", "<em>Генериране...</em>", true);
 
+  const drawerEl = document.getElementById("quickChatDrawer");
   const chatStream = createStreamRenderer([mainAssistantContent, drawerAssistantContent], () => {
-    mainBox.scrollTop = mainBox.scrollHeight;
-    drawerBox.scrollTop = drawerBox.scrollHeight;
+    // Follow the stream only if the reader is already at the bottom; never yank them back up.
+    // Visibility comes from app state, not layout reads, so hidden panes cost no reflow.
+    const followMain = state.activeView === "chat" && isPinnedToBottom(mainBox);
+    const followDrawer = isShown(drawerEl) && isPinnedToBottom(drawerBox);
+    return () => {
+      if (followMain) mainBox.scrollTop = mainBox.scrollHeight;
+      if (followDrawer) drawerBox.scrollTop = drawerBox.scrollHeight;
+    };
   });
   try {
     await consumeSsePost(
       "/api/chat",
       {
         messages: state.chatHistory,
-          active_analysis: state.activeAnalysis,
-          language: window.I18n?.locale || "bg",
+        active_analysis: state.activeAnalysis,
+        language: window.I18n?.locale || "bg",
       },
       (ev) => {
         if (ev.type === "chat_chunk") {
           chatStream.push(ev.content);
         } else if (ev.type === "error") {
           chatStream.abort();
-          mainAssistantContent.innerHTML = `<span style="color:var(--accent-rose-bright);">${escapeHtml(ev.message)}</span>`;
-          drawerAssistantContent.innerHTML = `<span style="color:var(--accent-rose-bright);">${escapeHtml(ev.message)}</span>`;
+          mainAssistantContent.innerHTML = `<span class="text-error">${escapeHtml(ev.message)}</span>`;
+          drawerAssistantContent.innerHTML = `<span class="text-error">${escapeHtml(ev.message)}</span>`;
         }
       }
     );
-
     const accum = chatStream.text;
     if (accum) chatStream.finish();
     state.chatHistory.push({ role: "assistant", content: accum });
 
     if (matchCandidate) {
       const btnWrap = document.createElement("div");
-      btnWrap.style.marginTop = "10px";
+      btnWrap.className = "bubble-action";
       const runBtn = document.createElement("button");
       runBtn.type = "button";
       runBtn.className = "btn-utility accent";
@@ -1519,15 +1702,15 @@ async function runCalculator() {
     const sh = d.shin;
 
     document.getElementById("calcOutputBody").innerHTML = `
-      <div style="display:grid;gap:12px;">
-        <div class="anomaly-card" style="border-color:rgba(52,211,153,0.4);">
-          <h4 style="color:#6ee7b7;">Оценка на +EV и Дробен Четвърт-Кели (€)</h4>
+      <div class="calc-results-stack">
+        <div class="anomaly-card tone-ev">
+          <h4>Оценка на +EV и Дробен Четвърт-Кели (€)</h4>
           <p>Очаквана стойност: <span class="${evCls}">${evSign}${d.ev_kelly.ev_pct.toFixed(2)}% EV</span> • Справедлив коеф.: <strong>${d.ev_kelly.fair_odds.toFixed(2)}</strong></p>
           <p>Препоръчителен 1/4 Кели залог: <strong>${d.ev_kelly.quarter_kelly_pct.toFixed(2)}%</strong> (<strong>${d.ev_kelly.stake_currency.toFixed(2)} €</strong>)</p>
         </div>
 
-        <div class="anomaly-card" style="border-color:rgba(56,189,248,0.4);">
-          <h4 style="color:#7dd3fc;">Модел на Шин (Марж: ${sh.margin_pct.toFixed(2)}%, z = ${sh.shin_z.toFixed(4)})</h4>
+        <div class="anomaly-card tone-shin">
+          <h4>Модел на Шин (Марж: ${sh.margin_pct.toFixed(2)}%, z = ${sh.shin_z.toFixed(4)})</h4>
           <p>Истински вероятности (Шин): <strong>${sh.p_fair[0].toFixed(2)}% / ${sh.p_fair[1].toFixed(2)}% / ${sh.p_fair[2].toFixed(2)}%</strong></p>
           <p>Справедливи коефициенти: <strong>${sh.k_fair[0].toFixed(2)} / ${sh.k_fair[1].toFixed(2)} / ${sh.k_fair[2].toFixed(2)}</strong></p>
           <p>Синтетичен 1X (Дъчинг): <strong>${d.dutching.synth_1x.toFixed(3)}</strong> (срещу готов 1X @ ${payload.retail_dc_1x.toFixed(2)})</p>
@@ -1583,15 +1766,30 @@ function bindEvents() {
 
   document.getElementById("liveFilterInput").addEventListener("input", () => {
     if (state.filterRaf) cancelAnimationFrame(state.filterRaf);
-    state.filterRaf = requestAnimationFrame(renderLiveMatchesGrid);
+    state.filterRaf = requestAnimationFrame(applyLiveFilter);
   });
 
-  document.getElementById("closeInspectorBtn").addEventListener("click", () => {
-    hideEl(document.getElementById("liveMatchInspector"));
+  // One delegated listener instead of two per card per refresh.
+  document.getElementById("liveMatchesGrid").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-action]");
+    const card = btn && btn.closest(".live-match-card");
+    const entry = card && liveCards.get(card.dataset.fid);
+    if (!entry) return;
+    const m = entry.m;
+    if (btn.dataset.action === "inspect") {
+      openLiveMatchInspector(m.fixture_id, m.label_bg);
+    } else {
+      document.getElementById("matchQueryInput").value = m.label_bg;
+      startMatchWorkflow(m.label_bg, m.fixture_id);
+    }
   });
+
+  document.getElementById("closeInspectorBtn").addEventListener("click", closeLiveMatchInspector);
+  document.getElementById("inspectorBackdrop")?.addEventListener("click", closeLiveMatchInspector);
 
   document.getElementById("inspectorRunSkillBtn").addEventListener("click", () => {
     if (state.inspectedFixture) {
+      closeLiveMatchInspector();
       document.getElementById("matchQueryInput").value = state.inspectedFixture.label_bg;
       startMatchWorkflow(state.inspectedFixture.label_bg, state.inspectedFixture.fixture_id);
     }
@@ -1672,6 +1870,7 @@ function bindEvents() {
     const modal = document.getElementById("pwaModalBackdrop");
     if (isShown(modal)) return void hideEl(modal);
     if (isShown(document.getElementById("quickChatDrawer"))) return void setDrawerOpen(false);
+    if (isShown(document.getElementById("liveMatchInspector"))) return void closeLiveMatchInspector();
     if (document.getElementById("sidebar").classList.contains("open")) closeMobileSidebar();
   });
 
