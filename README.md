@@ -1,105 +1,139 @@
 # Квантов Футболен Агент +EV
 
-A Bulgarian-language football betting market-analysis agent. It combines a deterministic
-quantitative engine (Shin de-vigging, Dixon-Coles score projection, expected value, Kelly
-staking, dutching) with a Groq LLM agent that turns the numbers into streamed Bulgarian
-reports, and wraps both in an installable PWA.
+Агент за анализ на пазарите за футболни залози, на български език. Съчетава детерминистичен
+количествен модул (премахване на маржа по метода на Шин, прогноза на резултата по модела на
+Диксън–Коулс, очаквана стойност, размер на залога по Кели, дъчинг) с LLM агент на Groq, който
+превръща числата в доклади на български, предавани поточно. Двете части са обединени в
+инсталируемо PWA приложение.
 
-The backend is a single Python 3 `aiohttp` process that serves the static frontend and its
-JSON / Server-Sent-Events API. There is no separate web server and no build step.
+Сървърът е един процес на Python 3 с `aiohttp`, който сервира статичния фронтенд и неговия
+JSON / Server-Sent Events API. Няма отделен уеб сървър и няма стъпка за компилиране.
 
-The product language is **Bulgarian by default**. The top-bar `БГ / EN` switch persists the
-user's choice in local storage and translates the navigation, controls, statuses, forms,
-empty states and generated UI labels without duplicating the application. When English is
-selected, chat requests also carry `language: "en"` so Groq answers in English; Bulgarian
-remains the default chat/report language and all football names, odds and currency stay intact.
+Езикът на продукта е **български по подразбиране**. Превключвателят `БГ / EN` в горната лента
+запазва избора в localStorage (ключ `football-agent-locale`) и превежда навигацията, бутоните,
+статусите, формите, празните състояния и генерираните етикети, без приложението да се дублира.
+При избран английски заявките към чата носят `language: "en"` и Groq отговаря на английски.
+Докладите от анализа винаги са на български, а имената на отборите, коефициентите и валутата
+остават непроменени.
 
-## Architecture
+## Архитектура
 
 ```
 .
-├── Dockerfile                  # production image: installs requirements, runs server.py
-├── requirements.txt            # pinned runtime dependencies
+├── Dockerfile                  # продукционен образ: инсталира зависимостите и стартира server.py
+├── app.config.ts               # метаданни за хостинг платформата (лого)
+├── requirements.txt            # фиксирани зависимости за изпълнение
 ├── requirements-dev.txt        # pytest + pytest-aiohttp
-├── tests/                      # HTTP-level tests for caching, SEO, history and API states
+├── docs/                       # изходният PDF на методологията за анализ
+├── tests/                      # HTTP тестове: статични файлове, SEO, API, сигурност, настройки, липсващ Groq ключ
 └── football_agent/
-    ├── server.py               # aiohttp app: routes, middleware, static/PWA serving, SSE
-    ├── static_assets.py        # in-memory static files: content-hash versions, gzip, ETag/304
-    ├── seo.py                  # per-view title/description/canonical, JSON-LD, robots, sitemap
-    ├── image_utils.py          # crest downscaling to 128px WebP (Pillow)
-    ├── groq_agent.py           # Groq client, config store, SKILL-driven analysis + chat streams
-    ├── quant_engine.py         # Shin, Dixon-Coles, EV/Kelly, dutching mathematics
-    ├── api_football.py         # API-Football client, quotas, caching, live fixtures
-    ├── data_gatherer.py        # upcoming fixtures, team-crest resolution, web research
-    ├── state_sync.py           # durable object-storage mirror for data/history.json
-    ├── skill/SKILL.md          # the analysis methodology the LLM is instructed to follow
-    ├── data/                   # runtime state (see Persistence)
-    └── static/                 # index.html, app.js, styles.css, manifest.webmanifest, sw.js, icons/, fonts/
+    ├── server.py               # aiohttp приложение: маршрути, middleware, статични файлове и PWA, SSE
+    ├── static_assets.py        # статични файлове в паметта: версии по хеш на съдържанието, gzip, ETag/304
+    ├── seo.py                  # заглавие, описание и canonical за всеки изглед, JSON-LD, robots, sitemap
+    ├── image_utils.py          # смаляване на емблемите до 128px WebP (Pillow)
+    ├── key_mask.py             # маскиране на ключовете до последните 4 символа
+    ├── groq_agent.py           # Groq клиент, хранилище на настройките, анализ по SKILL и чат потоци
+    ├── quant_engine.py         # математиката: Шин, Диксън–Коулс, EV/Кели, дъчинг
+    ├── api_football.py         # API-Football клиент: квоти, кеш, мачове на живо
+    ├── data_gatherer.py        # предстоящи мачове, откриване на емблеми, уеб проучване
+    ├── state_sync.py           # трайно копие на data/history.json в обектно хранилище
+    ├── skill/SKILL.md          # методологията за анализ, която LLM следва
+    ├── data/                   # състояние по време на работа (вж. „Съхранение“)
+    └── static/                 # index.html, app.js, styles.css, i18n.js/.css, sw.js, manifest, икони, шрифтове
 ```
+
+## Интерфейс
+
+- **Изгледи:** Табло за анализ, Мачове на живо, Агентен чат, Квантов калкулатор, Вграден Skill
+  файл, Архив на анализите и Настройки. На телефон Табло, На живо, Чат и Калкулатор са в долната
+  навигация, а всички изгледи се отварят и от „Меню“.
+- **Дизайн:** тъмна тема със „стъклени“ повърхности; шрифтовете Sofia Sans и Sofia Sans Extra
+  Condensed се сервират от самото приложение.
+- **Мачове на живо:** картите на мачовете се обновяват на място, без да се прерисува целият
+  списък. Инспекторът на мача (на телефон — панел, който се плъзга отдолу) показва статистика,
+  коефициенти и състави.
+- **Преходи:** смяната на изгледите използва View Transitions API, където браузърът го
+  поддържа, а при `prefers-reduced-motion: reduce` е без анимация.
+- **PWA и офлайн режим:** приложението се инсталира като PWA. Service worker-ът (`sw.js`)
+  отговаря от кеша за версионираните CSS/JS файлове, шрифтовете и емблемите, а за страницата и
+  GET заявките към API първо пита мрежата и използва кеша, когато няма връзка.
 
 ## HTTP API
 
-| Method | Path | Purpose |
+| Метод | Път | Предназначение |
 | --- | --- | --- |
-| `GET` | `/` | Application shell (PWA); `?view=live\|calculator\|skill\|…` renders that view's title, description and canonical |
-| `GET` | `/robots.txt` · `/sitemap.xml` | Crawl rules and indexable views (absolute URLs from `PUBLIC_URL`) |
-| `GET` | `/static/{path}` | Static files; `?v=<hash>` URLs are served `immutable`, gzip-compressed, with ETag |
-| `GET` | `/healthz` | Readiness probe: boot id, uptime, storage state |
-| `GET` | `/api/health` | Service status, model, API-Football quota; keys shown as their last 4 characters only |
-| `POST` | `/api/config` | Update, or test, Groq / API-Football credentials and bankroll. Requires `Authorization: Bearer $ADMIN_TOKEN`; refused (`403`) when `ADMIN_TOKEN` is unset |
-| `GET` | `/api/fixtures` | Upcoming fixtures (5-minute cache) |
-| `GET` | `/api/live` | Live matches (`configured: false` without a key; `502` when the provider fails) |
-| `GET` | `/api/live/{fixture_id}` | Deep fixture bundle (stats, lineups, odds) |
-| `GET` | `/api/logo-proxy` | Allow-listed, cached team-crest proxy (128px WebP) |
-| `POST` | `/api/calculate` | Standalone quant calculation for a 1X2 market |
-| `POST` | `/api/analyze` | Streaming multi-step +EV report (SSE) |
-| `POST` | `/api/chat` | Streaming follow-up conversation with the agent (SSE) |
-| `GET` | `/api/history` · `DELETE /api/history/{id}` | Saved analyses (most recent 30); `?summary=1` returns list fields only |
-| `GET` | `/api/history/{id}` | One saved analysis with its full report |
-| `GET` | `/api/skill` | The loaded SKILL.md methodology |
+| `GET` | `/` | Обвивката на приложението (PWA); `?view=live\|calculator\|skill\|…` връща заглавието, описанието и canonical адреса на съответния изглед |
+| `GET` | `/robots.txt` · `/sitemap.xml` | Правила за обхождане и индексируемите изгледи (абсолютни адреси от `PUBLIC_URL`) |
+| `GET` | `/manifest.webmanifest` · `/sw.js` | Манифест и service worker на PWA |
+| `GET` | `/favicon.svg` · `/favicon.ico` · `/apple-touch-icon.png` | Икони |
+| `GET` | `/static/{path}` | Статични файлове; адресите с `?v=<hash>` се сервират като `immutable`, с gzip и ETag. Шрифтовете също са `immutable`, защото хешът е в името на файла |
+| `GET` | `/healthz` | Проверка за готовност: идентификатор на стартирането, време на работа и дали историята се копира в хранилище |
+| `GET` | `/manus-routes.json` | Манифест на маршрутите за хостинг платформата |
+| `GET` | `/api/health` | Състояние на услугата, модел, квота на API-Football; ключовете се показват само с последните 4 символа |
+| `POST` | `/api/config` | Промяна или тест на ключовете за Groq / API-Football и на банката. Изисква `Authorization: Bearer $ADMIN_TOKEN`; отговаря с `403`, когато `ADMIN_TOKEN` не е зададен, и с `401` при грешен токен |
+| `GET` | `/api/fixtures` | Предстоящи мачове (кеш за 5 минути) |
+| `GET` | `/api/live` | Мачове на живо (`configured: false` без ключ; `502`, когато доставчикът е недостъпен) |
+| `GET` | `/api/live/{fixture_id}` | Пълни данни за мача (статистика, състави, коефициенти) |
+| `GET` | `/api/logo-proxy` | Кеширащ прокси за емблеми: `?url=` (само HTTPS от хостовете в `ALLOWED_LOGO_HOSTS`) или `?team=`; растерните изображения се смаляват до 128px WebP |
+| `POST` | `/api/calculate` | Самостоятелно количествено изчисление за пазар 1X2 |
+| `POST` | `/api/analyze` | Многоетапен +EV доклад, предаван поточно (SSE); без Groq ключ връща само едно събитие `error` |
+| `POST` | `/api/chat` | Последващ разговор с агента, предаван поточно (SSE); без Groq ключ връща само едно събитие `error` |
+| `GET` | `/api/history` · `DELETE /api/history/{id}` | Запазени анализи (последните 30); `?summary=1` връща само полетата за списъка |
+| `GET` | `/api/history/{id}` | Един запазен анализ с пълния доклад |
+| `GET` | `/api/skill` | Заредената методология SKILL.md |
 
-## Configuration
+## Конфигурация
 
-Credentials are read from the environment only. No key is stored in source control or in
-the container image.
+Ключовете идват от средата (или от екрана **Настройки**, ако е разрешен). Нито един ключ не се
+пази в системата за контрол на версиите или в контейнерния образ.
 
-| Variable | Required | Meaning |
+| Променлива | Задължителна | Значение |
 | --- | --- | --- |
-| `GROQ_API_KEY` | yes | Groq API key for modelling and Bulgarian report generation |
-| `APIFOOTBALL_KEY` | yes | API-Football.com key for live data, lineups, odds and crests |
-| `GROQ_MODEL` | no | Defaults to `openai/gpt-oss-120b` |
-| `ADMIN_TOKEN` | no | Long random secret that unlocks `POST /api/config` (the in-app **Настройки** key/bankroll changes). Unset: runtime changes are disabled and keys come only from the environment |
-| `PORT` | no | Listen port, defaults to `8000` |
-| `PUBLIC_URL` | no | Public origin (e.g. `https://example.com`) for canonical, Open Graph and sitemap URLs; defaults to the request host |
-| `FOOTBALL_DATA_DIR` | no | Runtime state directory, defaults to `football_agent/data` |
-| `HISTORY_OBJECT_KEY` | no | Object-storage key for the mirrored history file |
-| `MANUS_API_URL`, `MANUS_API_KEY` | no | Platform object storage; without them mirroring is disabled |
+| `GROQ_API_KEY` | за анализ и чат | Ключ за Groq API: моделиране и генериране на докладите. Без него сървърът стартира с предупреждение, а анализът и чатът връщат ясно съобщение за грешка |
+| `APIFOOTBALL_KEY` | за данни на живо | Ключ за API-Football.com: мачове на живо, състави, коефициенти, емблеми. Без него `/api/live` връща `configured: false` |
+| `GROQ_MODEL` | не | По подразбиране `openai/gpt-oss-120b` |
+| `ADMIN_TOKEN` | не | Дълга случайна тайна, която отключва `POST /api/config` (промяната на ключове и банка от екрана **Настройки**). Ако не е зададена, промените по време на работа са изключени и ключовете идват само от средата |
+| `PORT` | не | Порт, по подразбиране `8000` |
+| `PUBLIC_URL` | не | Публичен адрес (напр. `https://example.com`) за canonical, Open Graph и sitemap; по подразбиране — хостът от заявката |
+| `FOOTBALL_DATA_DIR` | не | Директория за състоянието, по подразбиране `football_agent/data` |
+| `HISTORY_OBJECT_KEY` | не | Ключ в обектното хранилище за копието на историята |
+| `MANUS_API_URL`, `MANUS_API_KEY` | не | Обектно хранилище на платформата; без тях копирането е изключено |
 
-`.env.example` documents the same set. On first start the server writes `data/config.json`
-from these variables; the in-app **Настройки** screen can override the keys and bankroll at
-runtime once `ADMIN_TOKEN` is set and entered in that screen. Generate one with
-`python -c "import secrets; print(secrets.token_urlsafe(32))"`. The API sends no CORS headers:
-only the app's own origin can call it from a browser.
+Шаблон с основните променливи има в `.env.example`. При първото четене на настройките сървърът
+създава `data/config.json` от тези променливи (с банка по подразбиране 1000 €; единствената
+валута е евро). Записаните стойности имат предимство, а празен записан ключ се попълва от
+средата, така че ключ, добавен по-късно към разгръщането, се използва без ръчна намеса.
 
-### A note on the previous default keys
+Екранът **Настройки** променя ключовете и банката по време на работа, след като `ADMIN_TOKEN` е
+зададен на сървъра и въведен в екрана; настройките се записват и когато Groq ключът липсва.
+Токен се генерира с `python -c "import secrets; print(secrets.token_urlsafe(32))"`. API-то не
+изпраща CORS заглавки: от браузър може да го вика само собственият произход (origin) на
+приложението.
 
-Earlier revisions hardcoded provider keys in `groq_agent.py`, `api_football.py` and
-`data/config.json`. They have been removed from the source tree and from this repository's
-history (the files were never committed). Any key that was published in a hard-coded form
-should be considered compromised and rotated at the provider.
+### Бележка за предишните ключове по подразбиране
 
-## Persistence
+По-ранни версии съдържаха ключове на доставчиците, вписани директно в `groq_agent.py`,
+`api_football.py` и `data/config.json`. Те са премахнати от изходния код и от историята на това
+хранилище (файловете никога не са били добавяни в него). Всеки ключ, публикуван по този начин,
+трябва да се смята за компрометиран и да се смени при доставчика.
 
-`data/history.json`, `data/apifootball_cache.json` and `data/logos_cache/` are runtime state.
+## Съхранение
 
-A deployed container has an ephemeral filesystem, so `history.json` is mirrored to durable
-project object storage after every write and the newest copy is restored in the background
-at boot (never blocking the health probe). The mirror is a no-op when storage credentials
-are absent, so local development keeps the plain file behaviour. API and logo caches are
-reconstructible and are deliberately not mirrored; `.gitignore` keeps them out of the
-repository, while the committed `data/history.json` seeds the first deployment.
+`data/history.json`, `data/config.json`, `data/apifootball_cache.json` и `data/logos_cache/` са
+състояние по време на работа.
 
-## Running locally
+Файловата система на разгърнат контейнер е временна, затова след всеки запис `history.json` се
+копира в трайно обектно хранилище на проекта, а при стартиране най-новото копие се възстановява
+във фонов режим (без да блокира проверката за готовност). Без данни за достъп до хранилището
+копирането е изключено и при локална разработка историята остава обикновен файл.
+
+`config.json` не се копира: на платформа с временна файлова система промените от екрана
+**Настройки** се губят при рестарт и ключовете отново се взимат от средата. Кешовете на API и на
+емблемите се възстановяват сами и умишлено не се копират. `.gitignore` държи `config.json` и
+кешовете извън хранилището, а включеният в него `data/history.json` служи за начални данни при
+първото разгръщане.
+
+## Локално стартиране
 
 ```bash
 python3 -m venv .venv && . .venv/bin/activate
@@ -108,34 +142,44 @@ export GROQ_API_KEY=... APIFOOTBALL_KEY=...
 python football_agent/server.py      # http://localhost:8000
 ```
 
-Tests:
+Docker образът използва Python 3.12; локално е най-сигурно да се ползва същата версия.
+
+Тестове:
 
 ```bash
 pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-The Inter variable font in `static/fonts/` is self-hosted under the SIL Open Font License
-(`static/fonts/OFL-Inter.txt`).
+Шрифтовете Sofia Sans и Sofia Sans Extra Condensed в `static/fonts/` се разпространяват под
+лиценза SIL Open Font License 1.1 (`static/fonts/OFL-sofia-sans.txt`). Имената на файловете
+съдържат хеш на съдържанието, защото `/static/fonts/` се сервира като `immutable`: нов шрифт
+получава ново име, което се обновява в `styles.css` (и в `index.html`, ако шрифтът се зарежда
+предварително). Ако премахвате стар шрифт, увеличете версията на `CACHE_ASSETS` в `sw.js`, за да
+изчезне и от кеша на потребителите.
 
-## Running in Docker
+## Стартиране с Docker
 
 ```bash
 docker build -t football-agent .
 docker run --rm -p 8000:8000 -e GROQ_API_KEY -e APIFOOTBALL_KEY football-agent
 ```
 
-## Deployment
+Добавете `-e ADMIN_TOKEN`, за да разрешите промените от екрана **Настройки**.
 
-The image is published from the `Dockerfile` at the repository root; the platform binds its
-port and polls `/healthz` for readiness, and injects `GROQ_API_KEY` / `APIFOOTBALL_KEY` as
-environment secrets. Streaming endpoints stay on the same process, so the deployment target
-must allow long-lived responses and disable buffering for `text/event-stream` (the app sends
-`X-Accel-Buffering: no`). Because the default autoscaling placement can sleep when idle, the
-first request after a quiet period pays a cold start that also re-restores the history file.
+## Разгръщане
 
-## End-use notice
+Образът се изгражда от `Dockerfile` в корена на хранилището. Платформата задава порта, следи
+`/healthz` за готовност и подава `GROQ_API_KEY` / `APIFOOTBALL_KEY` като тайни променливи на
+средата; `app.config.ts` (лого) и `/manus-routes.json` (маршрути) са метаданни за нея. Поточните
+крайни точки работят в същия процес, затова средата трябва да позволява дълготрайни отговори и
+да не буферира `text/event-stream` (приложението изпраща `X-Accel-Buffering: no`).
+Разполагането с автоматично мащабиране по подразбиране може да заспи при неактивност, затова
+първата заявка след затишие минава през студен старт, при който историята се възстановява
+отново.
 
-The tool produces probabilistic market analysis for research purposes. It does not
-guarantee outcomes; stake sizes follow the configured bankroll and quarter-Kelly discipline
-defined in `football_agent/skill/SKILL.md`.
+## Предупреждение
+
+Инструментът създава вероятностен анализ на пазарите с изследователска цел. Той не гарантира
+резултати; размерите на залозите следват зададената банка и дисциплината „четвърт Кели“ от
+`football_agent/skill/SKILL.md`.
