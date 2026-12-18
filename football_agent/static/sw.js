@@ -1,38 +1,61 @@
 /* Квантов +EV Футболен Агент — PWA Service Worker */
-const CACHE_SHELL = "quant-ev-shell-v3";
-const CACHE_LOGOS = "quant-ev-logos-v3";
+const CACHE_SHELL = "quant-ev-shell-v4";
+const CACHE_ASSETS = "quant-ev-assets-v4";
+// v4: crests are now 128px WebP; dropping v3 evicts the old 500px PNGs.
+const CACHE_LOGOS = "quant-ev-logos-v4";
 
 const PRECACHE_URLS = [
   "/",
   "/manifest.webmanifest",
-  "/static/styles.css",
-  "/static/app.js",
   "/static/icons/icon-192.png",
   "/static/icons/icon-512.png",
   "/static/icons/apple-touch-icon.png",
   "/static/icons/favicon.svg",
 ];
 
+// Versioned CSS/JS (?v=<content hash>) and fonts are immutable: serve from cache without a round trip.
+function isImmutableAsset(url) {
+  return url.pathname.startsWith("/static/") && (url.searchParams.has("v") || url.pathname.startsWith("/static/fonts/"));
+}
+
+/** Collect the versioned asset URLs the current HTML references, so the shell works offline on first install. */
+async function precacheVersionedAssets() {
+  const html = await (await fetch("/", { cache: "no-cache" })).text();
+  const urls = new Set(html.match(/\/static\/[^"'\s?]+\?v=[\w-]+/g) || []);
+  (html.match(/\/static\/fonts\/[^"'\s]+\.woff2/g) || []).forEach((u) => urls.add(u));
+  const cache = await caches.open(CACHE_ASSETS);
+  await cache.addAll([...urls]);
+}
+
+/** Drop older versions of the same file so the assets cache doesn't grow with every deploy. */
+async function pruneOldVersions(cache, url) {
+  const keys = await cache.keys();
+  await Promise.all(
+    keys
+      .filter((k) => {
+        const u = new URL(k.url);
+        return u.pathname === url.pathname && u.search !== url.search;
+      })
+      .map((k) => cache.delete(k))
+  );
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(CACHE_SHELL)
       .then((cache) => cache.addAll(PRECACHE_URLS))
+      .then(() => precacheVersionedAssets().catch(() => {}))
       .then(() => self.skipWaiting())
   );
 });
 
 self.addEventListener("activate", (event) => {
+  const keep = new Set([CACHE_SHELL, CACHE_ASSETS, CACHE_LOGOS]);
   event.waitUntil(
     caches
       .keys()
-      .then((keys) =>
-        Promise.all(
-          keys
-            .filter((k) => k !== CACHE_SHELL && k !== CACHE_LOGOS)
-            .map((k) => caches.delete(k))
-        )
-      )
+      .then((keys) => Promise.all(keys.filter((k) => !keep.has(k)).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -43,6 +66,22 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+
+  if (isImmutableAsset(url)) {
+    event.respondWith(
+      caches.open(CACHE_ASSETS).then(async (cache) => {
+        const cached = await cache.match(req);
+        if (cached) return cached;
+        const netResp = await fetch(req);
+        if (netResp && netResp.status === 200) {
+          await cache.put(req, netResp.clone());
+          if (url.searchParams.has("v")) pruneOldVersions(cache, url);
+        }
+        return netResp;
+      })
+    );
+    return;
+  }
 
   // Cache-first for team crests & icons (super fast visual load)
   if (url.pathname === "/api/logo-proxy" || url.pathname.startsWith("/static/icons/")) {
