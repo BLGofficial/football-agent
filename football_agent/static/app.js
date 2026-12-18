@@ -1768,6 +1768,15 @@ function bindEvents() {
       document.getElementById("settingsApiKeyInput").value = "";
       document.getElementById("settingsAfKeyInput").value = "";
       msgEl.textContent = "Настройките са запазени успешно! Банката е обновена в Евро (€).";
+    } else if (d.saved) {
+      // Stored, but the Groq check failed (e.g. no key yet): don't report the save as lost.
+      document.getElementById("globalBankrollInput").value = bankrollVal;
+      document.getElementById("settingsApiKeyInput").value = "";
+      document.getElementById("settingsAfKeyInput").value = "";
+      if (d.apifootball && d.apifootball.ok) {
+        updateAfQuotaBadges(d.apifootball.quota, d.apifootball.masked_key);
+      }
+      msgEl.textContent = `Настройките са запазени. Groq: ${d.error}`;
     } else {
       msgEl.textContent = `Грешка: ${d.error}`;
     }

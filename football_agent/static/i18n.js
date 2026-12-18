@@ -168,6 +168,8 @@
     // Server errors arrive inside composed messages ("Грешка: …"), so they need substring matching.
     ["Промяната на настройките е изключена. Задайте ADMIN_TOKEN на сървъра.", "Settings changes are disabled. Set ADMIN_TOKEN on the server."],
     ["Невалиден администраторски токен.", "Invalid admin token."],
+    ["Groq ключът не е конфигуриран.", "Groq key is not configured."],
+    ["Настройките са запазени. Groq:", "Settings saved. Groq:"],
     ["Проверка на статуса и дневната квота в API-Football.com...", "Checking API-Football.com status and daily quota..."],
   ];
 
