@@ -1,0 +1,30 @@
+# Image for Vercel's Container Runtime: the same image as Dockerfile, but on
+# port 80. Vercel sends requests to port 80 unless the project sets a PORT
+# variable, and a file named Dockerfile.vercel makes Vercel build this image
+# instead of the Python preset it detects from requirements.txt (that preset
+# wants an ASGI/WSGI app, and this server is aiohttp).
+# tests/test_dockerfiles.py keeps this file in step with Dockerfile.
+FROM python:3.12.3-slim
+
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PORT=80
+
+WORKDIR /srv/app
+
+# Dependencies first so the layer survives application-only changes.
+COPY requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY football_agent ./football_agent
+
+# Runtime state (analysis history, API cache, seeded config) lives here. On
+# Vercel this disk belongs to one instance and is gone when it stops; history
+# survives only if football_agent/state_sync.py has its MANUS_* settings.
+RUN mkdir -p /srv/app/football_agent/data/logos_cache
+
+EXPOSE 80
+
+CMD ["python", "football_agent/server.py"]
