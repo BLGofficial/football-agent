@@ -1,6 +1,9 @@
 /* Квантов +EV Футболен Агент • SKILL.MD & API-Football — PWA Клиентско приложение (100% Български • Евро €) */
 
 const CURRENCY = "€";
+// The server gives the model only the last 8 messages (groq_agent.py, messages_history[-8:]);
+// uploading the rest only made every chat request bigger. Change both together.
+const CHAT_CONTEXT_MESSAGES = 8;
 
 const state = {
   activeView: "dashboard",
@@ -1623,7 +1626,7 @@ async function sendChatPrompt(userText) {
     await consumeSsePost(
       "/api/chat",
       {
-        messages: state.chatHistory,
+        messages: state.chatHistory.slice(-CHAT_CONTEXT_MESSAGES),
         active_analysis: state.activeAnalysis,
         language: window.I18n?.locale || "bg",
       },

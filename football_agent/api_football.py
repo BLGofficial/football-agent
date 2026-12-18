@@ -1,3 +1,4 @@
+import asyncio
 import json
 import os
 import time
@@ -570,12 +571,10 @@ async def fetch_fixture_deep_bundle(
                     "away": s_away.get(k_en) if s_away.get(k_en) is not None else 0,
                 })
 
-    # Fetch pre-match odds (TTL 2 hours — never changes once kicked off!) and predictions (TTL 2 hours)
-    pre_odds_raw = await apifootball_client.get_cached("/odds", params={"fixture": int(fixture_id)}, ttl_sec=7200)
-    pred_raw = await apifootball_client.get_cached("/predictions", params={"fixture": int(fixture_id)}, ttl_sec=7200)
-
-    live_odds_parsed = {}
-    if card["is_live"]:
+    async def fetch_live_odds() -> Dict[str, Any]:
+        # Optional extra: a failure leaves live odds empty instead of failing the bundle.
+        if not card["is_live"]:
+            return {}
         try:
             lo_raw = await apifootball_client.get_cached(
                 "/odds/live",
@@ -583,9 +582,18 @@ async def fetch_fixture_deep_bundle(
                 ttl_sec=90,
                 force_refresh=force_refresh,
             )
-            live_odds_parsed = _extract_live_odds(lo_raw)
+            return _extract_live_odds(lo_raw)
         except Exception:
-            pass
+            return {}
+
+    # Pre-match odds, predictions (both TTL 2 hours: they never change once kicked off) and live
+    # odds need only the fixture id, so they are requested together: the same calls, so no extra
+    # quota, in one round trip instead of up to three.
+    pre_odds_raw, pred_raw, live_odds_parsed = await asyncio.gather(
+        apifootball_client.get_cached("/odds", params={"fixture": int(fixture_id)}, ttl_sec=7200),
+        apifootball_client.get_cached("/predictions", params={"fixture": int(fixture_id)}, ttl_sec=7200),
+        fetch_live_odds(),
+    )
 
     pre_odds_parsed = _extract_prematch_odds(pre_odds_raw)
 

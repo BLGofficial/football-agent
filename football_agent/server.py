@@ -10,7 +10,7 @@ import time
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Dict, Any, List, Tuple
+from typing import Dict, Any, List, Optional, Tuple
 from urllib.parse import urlparse
 from aiohttp import web
 import httpx
@@ -99,29 +99,53 @@ HISTORY_SUMMARY_META = ("home_team_bg", "away_team_bg", "competition_bg", "home_
 json_response = functools.partial(web.json_response, dumps=functools.partial(json.dumps, ensure_ascii=False))
 
 
+# Parsed history.json, reused while the file is unchanged. Each item carries its full report
+# (~46 KB), so at the 30-item cap a parse per list/detail request blocked the event loop for
+# ~15 ms. Keyed by path, mtime and size so a rewrite outside this module (state_sync's restore,
+# an edit by hand) is picked up on the next read.
+_history_cache: Dict[str, Any] = {"key": None, "items": []}
+
+
+def _history_key() -> Optional[Tuple[str, int, int]]:
+    try:
+        st = HISTORY_PATH.stat()
+    except OSError:
+        return None
+    return (str(HISTORY_PATH), st.st_mtime_ns, st.st_size)
+
+
 def load_history() -> List[Dict[str, Any]]:
-    if HISTORY_PATH.exists():
+    """Saved analyses, newest first. The list and its items are the cache's own: copy before changing them."""
+    key = _history_key()
+    if key is None:
+        return []
+    if key != _history_cache["key"]:
         try:
-            return json.loads(HISTORY_PATH.read_text(encoding="utf-8"))
+            items = json.loads(HISTORY_PATH.read_text(encoding="utf-8"))
         except Exception:
             return []
-    return []
+        _history_cache.update(key=key, items=items)
+    return _history_cache["items"]
+
+
+def _write_history(items: List[Dict[str, Any]]) -> None:
+    HISTORY_PATH.write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
+    _history_cache.update(key=_history_key(), items=items)
+    persist_history_async(HISTORY_PATH)
 
 
 def save_history_item(item: Dict[str, Any]):
-    items = load_history()
-    items.insert(0, item)
-    items = items[:30]
-    HISTORY_PATH.write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
-    persist_history_async(HISTORY_PATH)
+    _write_history([item] + load_history()[:29])
 
 
 def delete_history_item(item_id: str) -> bool:
     items = load_history()
     filtered = [x for x in items if x.get("id") != item_id]
-    HISTORY_PATH.write_text(json.dumps(filtered, ensure_ascii=False, indent=2), encoding="utf-8")
-    persist_history_async(HISTORY_PATH)
-    return len(filtered) < len(items)
+    if len(filtered) == len(items):
+        # Nothing matched: a rewrite would change no data but still re-upload the file to the mirror.
+        return False
+    _write_history(filtered)
+    return True
 
 
 @web.middleware
@@ -449,7 +473,8 @@ async def handle_history_list(request: web.Request) -> web.Response:
         return json_response({"ok": True, "items": [_history_summary(x) for x in items]})
     summaries = []
     for x in items:
-        mm = x.get("match_meta") or {}
+        # A copy: the logos added below belong to this response, not to the cached item.
+        mm = dict(x.get("match_meta") or {})
         h_bg = mm.get("home_team_bg", "")
         a_bg = mm.get("away_team_bg", "")
         h_logo = x.get("home_logo") or mm.get("home_logo") or resolve_team_crest("", h_bg)
