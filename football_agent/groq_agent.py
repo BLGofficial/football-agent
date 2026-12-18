@@ -101,6 +101,35 @@ def _parse_reset_seconds(val: Optional[str]) -> float:
     return max(2.0, min(35.0, total if total > 0 else 8.0))
 
 
+GROQ_NOT_CONFIGURED_MSG = "Groq ключът не е конфигуриран."
+GROQ_SETUP_HINT = "Задайте GROQ_API_KEY или ключ в Настройки."
+
+
+class GroqNotConfiguredError(RuntimeError):
+    """Raised before any request is built when no Groq key is set."""
+
+    def __init__(self):
+        super().__init__(f"{GROQ_NOT_CONFIGURED_MSG} {GROQ_SETUP_HINT}")
+
+
+def groq_api_key(cfg: Optional[Dict[str, Any]] = None) -> str:
+    """
+    Return the configured Groq key without surrounding whitespace, or "" when unset.
+
+    An empty or space-padded key makes ``Bearer …`` an illegal header value and httpx
+    raises a low-level error, so every caller checks this instead of the raw config.
+    """
+    cfg = cfg if cfg is not None else get_config()
+    return str(cfg.get("groq_api_key") or "").strip()
+
+
+def _require_groq_key(cfg: Dict[str, Any]) -> str:
+    key = groq_api_key(cfg)
+    if not key:
+        raise GroqNotConfiguredError()
+    return key
+
+
 class GroqClient:
     def __init__(self):
         self.remaining_tokens: int = 8000
@@ -132,7 +161,7 @@ class GroqClient:
     ) -> Dict[str, Any]:
         cfg = get_config()
         headers = {
-            "Authorization": f"Bearer {cfg['groq_api_key']}",
+            "Authorization": f"Bearer {_require_groq_key(cfg)}",
             "Content-Type": "application/json",
         }
         approx_prompt_toks = sum(len(m.get("content", "")) for m in messages) // 2 + 100
@@ -187,7 +216,7 @@ class GroqClient:
     ) -> AsyncGenerator[str, None]:
         cfg = get_config()
         headers = {
-            "Authorization": f"Bearer {cfg['groq_api_key']}",
+            "Authorization": f"Bearer {_require_groq_key(cfg)}",
             "Content-Type": "application/json",
         }
 
@@ -254,11 +283,12 @@ groq_client = GroqClient()
 
 async def test_groq_connection() -> Dict[str, Any]:
     cfg = get_config()
-    if not cfg.get("groq_api_key"):
+    key = groq_api_key(cfg)
+    if not key:
         # An empty key makes "Bearer " an illegal header and httpx raises; report the state instead.
-        return {"ok": False, "configured": False, "error": "Groq ключът не е конфигуриран."}
+        return {"ok": False, "configured": False, "error": GROQ_NOT_CONFIGURED_MSG}
     headers = {
-        "Authorization": f"Bearer {cfg['groq_api_key']}",
+        "Authorization": f"Bearer {key}",
         "Content-Type": "application/json",
     }
     async with httpx.AsyncClient(timeout=15.0) as client:
@@ -277,7 +307,7 @@ async def test_groq_connection() -> Dict[str, Any]:
             return {
                 "ok": True,
                 "model": cfg.get("model", DEFAULT_GROQ_MODEL),
-                "masked_key": mask_key(cfg["groq_api_key"]),
+                "masked_key": mask_key(key),
                 "telemetry": groq_client.last_telemetry,
             }
         return {

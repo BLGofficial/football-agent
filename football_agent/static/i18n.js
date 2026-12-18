@@ -169,6 +169,7 @@
     ["Промяната на настройките е изключена. Задайте ADMIN_TOKEN на сървъра.", "Settings changes are disabled. Set ADMIN_TOKEN on the server."],
     ["Невалиден администраторски токен.", "Invalid admin token."],
     ["Groq ключът не е конфигуриран.", "Groq key is not configured."],
+    ["Задайте GROQ_API_KEY или ключ в Настройки.", "Set GROQ_API_KEY or a key in Settings."],
     ["Настройките са запазени. Groq:", "Settings saved. Groq:"],
     ["Проверка на статуса и дневната квота в API-Football.com...", "Checking API-Football.com status and daily quota..."],
   ];

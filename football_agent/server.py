@@ -40,6 +40,8 @@ from groq_agent import (
     run_skill_workflow_stream,
     run_agent_chat_stream,
     groq_client,
+    groq_api_key,
+    GroqNotConfiguredError,
 )
 from state_sync import (
     boot_identity,
@@ -543,6 +545,12 @@ async def handle_analyze_sse(request: web.Request) -> web.StreamResponse:
         data_line = f"data: {json.dumps(obj, ensure_ascii=False)}\n\n"
         await resp.write(data_line.encode("utf-8"))
 
+    # Without a key the first Groq call fails; skip the "Step 1" phase and end with one clear error.
+    if not groq_api_key(cfg):
+        await send_event({"type": "error", "message": str(GroqNotConfiguredError())})
+        await resp.write_eof()
+        return resp
+
     try:
         async for ev in run_skill_workflow_stream(
             match_input=match_query,
@@ -603,6 +611,11 @@ async def handle_chat_sse(request: web.Request) -> web.StreamResponse:
     async def send_event(obj: Dict[str, Any]):
         data_line = f"data: {json.dumps(obj, ensure_ascii=False)}\n\n"
         await resp.write(data_line.encode("utf-8"))
+
+    if not groq_api_key():
+        await send_event({"type": "error", "message": str(GroqNotConfiguredError())})
+        await resp.write_eof()
+        return resp
 
     try:
         async for ev in run_agent_chat_stream(messages, active_analysis=active_analysis, language=language):
