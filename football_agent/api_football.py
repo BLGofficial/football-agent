@@ -6,6 +6,8 @@ from pathlib import Path
 from typing import Dict, Any, List, Optional
 import httpx
 
+from key_mask import mask_key
+
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = Path(os.environ.get("FOOTBALL_DATA_DIR") or (BASE_DIR / "data"))
 CACHE_PATH = DATA_DIR / "apifootball_cache.json"
@@ -188,7 +190,7 @@ class ApiFootballClient:
     async def check_status(self) -> Dict[str, Any]:
         """Note: /status does NOT consume daily quota on API-Football v3!"""
         api_key = get_apifootball_key()
-        masked = f"{api_key[:8]}...{api_key[-4:]}" if len(api_key) > 12 else "****"
+        masked = mask_key(api_key)
         async with httpx.AsyncClient(timeout=12.0) as client:
             resp = await client.get(f"{APIFOOTBALL_BASE}/status", headers={"x-apisports-key": api_key})
             if resp.status_code != 200:

@@ -9,6 +9,7 @@ import httpx
 
 from data_gatherer import gather_web_research, resolve_team_crest
 from quant_engine import run_full_quant_pipeline
+from key_mask import mask_key
 
 BASE_DIR = Path(__file__).resolve().parent
 SKILL_PATH = BASE_DIR / "skill" / "SKILL.md"
@@ -255,12 +256,10 @@ async def test_groq_connection() -> Dict[str, Any]:
         )
         groq_client._update_headers(resp.headers)
         if resp.status_code == 200:
-            key = cfg["groq_api_key"]
-            masked = f"{key[:8]}...{key[-4:]}" if len(key) > 12 else "****"
             return {
                 "ok": True,
                 "model": cfg.get("model", DEFAULT_GROQ_MODEL),
-                "masked_key": masked,
+                "masked_key": mask_key(cfg["groq_api_key"]),
                 "telemetry": groq_client.last_telemetry,
             }
         return {

@@ -1,6 +1,7 @@
 import asyncio
 import functools
 import hashlib
+import hmac
 import json
 import os
 import logging
@@ -30,6 +31,7 @@ from quant_engine import (
     evaluate_ev_and_kelly,
     synthetic_dutching_analysis,
 )
+from key_mask import mask_key
 from groq_agent import (
     load_skill_markdown,
     get_config,
@@ -135,9 +137,8 @@ async def cors_perf_and_iframe_middleware(request: web.Request, handler):
                 status=500,
             )
 
-    resp.headers["Access-Control-Allow-Origin"] = "*"
-    resp.headers["Access-Control-Allow-Methods"] = "GET, POST, DELETE, OPTIONS"
-    resp.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization"
+    # No CORS headers: the PWA only calls its own origin, and a wildcard let any website
+    # read the API and drive its write endpoints from a visitor's browser.
 
     # Enable HTTP compression for non-streaming text/JSON responses to optimize mobile & desktop speed
     ctype = resp.headers.get("Content-Type", "")
@@ -289,9 +290,9 @@ async def handle_logo_proxy(request: web.Request) -> web.Response:
 async def handle_health(request: web.Request) -> web.Response:
     cfg = get_config()
     g_key = cfg.get("groq_api_key", "")
-    g_masked = f"{g_key[:8]}...{g_key[-4:]}" if len(g_key) > 12 else "****"
+    g_masked = mask_key(g_key)
     af_key = cfg.get("apifootball_key", "")
-    af_masked = f"{af_key[:8]}...{af_key[-4:]}" if len(af_key) > 12 else "****"
+    af_masked = mask_key(af_key)
     return json_response({
         "ok": True,
         "service": "Квантов Футболен Агент +EV (SKILL.MD)",
@@ -308,7 +309,33 @@ async def handle_health(request: web.Request) -> web.Response:
     })
 
 
+def _admin_denied(request: web.Request):
+    """None when the request carries the admin token, else the 401/403 response to send.
+
+    Read per request so rotating ADMIN_TOKEN only needs a restart, never a code change.
+    """
+    token = os.environ.get("ADMIN_TOKEN", "")
+    if not token:
+        # Fail closed: without a configured token nobody may change keys at runtime.
+        return json_response(
+            {"ok": False, "error": "Промяната на настройките е изключена. Задайте ADMIN_TOKEN на сървъра."},
+            status=403,
+        )
+    scheme, _, given = request.headers.get("Authorization", "").partition(" ")
+    if scheme.lower() != "bearer" or not hmac.compare_digest(given.strip().encode(), token.encode()):
+        return json_response(
+            {"ok": False, "error": "Невалиден администраторски токен."},
+            status=401,
+            headers={"WWW-Authenticate": 'Bearer realm="config"'},
+        )
+    return None
+
+
 async def handle_config_update(request: web.Request) -> web.Response:
+    # Checked before reading the body: an unauthenticated caller gets nothing parsed.
+    denied = _admin_denied(request)
+    if denied is not None:
+        return denied
     body = await request.json()
     action = body.get("action")
     if action == "test":
