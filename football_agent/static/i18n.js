@@ -33,6 +33,8 @@
     "Мачовете на живо са недостъпни в момента.": "Live matches are unavailable right now.",
     "Groq ключът не е конфигуриран. Добавете GROQ_API_KEY или въведете ключ по-долу.": "Groq key is not configured. Set GROQ_API_KEY or enter a key below.",
     "API-Football ключът не е конфигуриран. Добавете APIFOOTBALL_KEY или въведете ключ по-долу.": "API-Football key is not configured. Set APIFOOTBALL_KEY or enter a key below.",
+    "Groq ключът не е конфигуриран. Добавете GROQ_API_KEY на сървъра.": "Groq key is not configured. Set GROQ_API_KEY on the server.",
+    "API-Football ключът не е конфигуриран. Добавете APIFOOTBALL_KEY на сървъра.": "API-Football key is not configured. Set APIFOOTBALL_KEY on the server.",
     // Tab titles (mirrors seo.py VIEW_SEO so the English UI gets English titles).
     "D3VIG Football Analyzer — количествен анализ на футболни пазари": "D3VIG Football Analyzer — quantitative football market analysis",
     "Мачове на живо — резултати, състави и In-Play +EV анализ • D3VIG": "Live matches — scores, lineups and in-play +EV analysis • D3VIG",
@@ -113,6 +115,9 @@
     "Администраторски токен (ADMIN_TOKEN)": "Admin token (ADMIN_TOKEN)",
     "Нужен за запазване и тест на ключовете": "Required to save and test keys",
     "Провери API-Football квота": "Check API-Football quota",
+    "Настройките са само за четене": "Settings are read-only",
+    "На сървъра няма ADMIN_TOKEN, затова ключовете могат да се сменят само чрез променливите на средата GROQ_API_KEY и APIFOOTBALL_KEY (във Vercel: Settings → Environment Variables, след това Redeploy). За да запазвате настройки оттук, добавете и ADMIN_TOKEN.":
+      "The server has no ADMIN_TOKEN, so keys can only be changed through the GROQ_API_KEY and APIFOOTBALL_KEY environment variables (in Vercel: Settings → Environment Variables, then Redeploy). To save settings from here, add ADMIN_TOKEN as well.",
     "PWA Приложение & Архитектура в Реално Време": "PWA App & Real-time Architecture",
     "Бърз Чат с D3VIG": "Quick Chat with D3VIG",
     "Затвори панела": "Close panel",

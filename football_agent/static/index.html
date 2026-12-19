@@ -547,6 +547,10 @@
             <h3>Конфигурация на интегрираните API ключове (Groq &amp; API-Football)</h3>
             <p class="panel-desc">Ключовете се зареждат от средата на сървъра (GROQ_API_KEY и APIFOOTBALL_KEY) и се потвърждават автоматично. Единствена системна валута: Евро (€).</p>
             <form id="settingsForm" class="calc-form">
+              <div class="settings-lock-note" id="settingsLockNote" role="note" hidden>
+                <strong>Настройките са само за четене</strong>
+                <span>На сървъра няма ADMIN_TOKEN, затова ключовете могат да се сменят само чрез променливите на средата GROQ_API_KEY и APIFOOTBALL_KEY (във Vercel: Settings → Environment Variables, след това Redeploy). За да запазвате настройки оттук, добавете и ADMIN_TOKEN.</span>
+              </div>
               <div class="calc-row-label">1. Статус на Groq API (ИИ Моделиране и Български доклади)</div>
               <div class="key-status-banner" id="settingsKeyStatus">Статусът се зарежда…</div>
               <input type="password" id="settingsApiKeyInput" placeholder="Нов Groq API ключ (оставете празно за текущия)" />

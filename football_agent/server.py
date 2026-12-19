@@ -334,15 +334,23 @@ async def handle_health(request: web.Request) -> web.Response:
         "currency": "€",
         "skill_loaded": bool(load_skill_markdown()),
         "telemetry": groq_client.last_telemetry,
+        # Lets the Settings screen go read-only up front instead of failing on save. A refused
+        # save already tells anyone this much; the token itself never leaves the server.
+        "settings_locked": not _admin_token(),
     })
 
 
-def _admin_denied(request: web.Request):
-    """None when the request carries the admin token, else the 401/403 response to send.
+def _admin_token() -> str:
+    """ADMIN_TOKEN as configured; one read shared by the gate and the health flag so they agree.
 
     Read per request so rotating ADMIN_TOKEN only needs a restart, never a code change.
     """
-    token = os.environ.get("ADMIN_TOKEN", "")
+    return os.environ.get("ADMIN_TOKEN", "")
+
+
+def _admin_denied(request: web.Request):
+    """None when the request carries the admin token, else the 401/403 response to send."""
+    token = _admin_token()
     if not token:
         # Fail closed: without a configured token nobody may change keys at runtime.
         return json_response(

@@ -580,22 +580,28 @@ async function initApp() {
     if (hData.ok) {
       const groqOn = hData.groq_configured !== false;
       const afOn = hData.apifootball_configured !== false;
+      // Only an explicit true locks: an older server without the flag keeps the form usable.
+      const locked = hData.settings_locked === true;
       setStatus("sidebarStatusDot", "sidebarStatusText", groqOn, groqOn ? "Groq API: Активен" : "Groq API: Не е конфигуриран");
       setStatus("sidebarAfStatusDot", "sidebarAfStatusText", afOn, afOn ? "API-Football: Активен" : "API-Football: Не е конфигуриран");
       document.getElementById("sidebarModelText").textContent = `Модел: ${hData.model}`;
       document.getElementById("settingsKeyStatus").textContent = groqOn
         ? `Интегриран ключ: ${hData.masked_key} • Модел: ${hData.model} • Активен`
-        : "Groq ключът не е конфигуриран. Добавете GROQ_API_KEY или въведете ключ по-долу.";
+        : locked
+          ? "Groq ключът не е конфигуриран. Добавете GROQ_API_KEY на сървъра."
+          : "Groq ключът не е конфигуриран. Добавете GROQ_API_KEY или въведете ключ по-долу.";
       document.getElementById("liveQuotaBadge").textContent = afOn ? "API квота: Активна" : "API квота: Няма ключ";
       if (!afOn) {
-        document.getElementById("settingsAfKeyStatus").textContent =
-          "API-Football ключът не е конфигуриран. Добавете APIFOOTBALL_KEY или въведете ключ по-долу.";
+        document.getElementById("settingsAfKeyStatus").textContent = locked
+          ? "API-Football ключът не е конфигуриран. Добавете APIFOOTBALL_KEY на сървъра."
+          : "API-Football ключът не е конфигуриран. Добавете APIFOOTBALL_KEY или въведете ключ по-долу.";
       } else if (hData.apifootball_masked_key) {
         updateAfQuotaBadges(hData.apifootball_quota || {}, hData.apifootball_masked_key);
       }
       const defBankroll = hData.default_bankroll || 1000;
       document.getElementById("globalBankrollInput").value = defBankroll;
       document.getElementById("settingsBankrollInput").value = defBankroll;
+      if (locked) lockSettingsForm();
     }
   } catch (_) {}
 
@@ -614,6 +620,19 @@ function adminHeaders() {
   const headers = { "Content-Type": "application/json" };
   if (token) headers.Authorization = `Bearer ${token}`;
   return headers;
+}
+
+/**
+ * Read-only Settings: without ADMIN_TOKEN the server refuses every /api/config call, so each
+ * control would only fail after the fact. One-way: nothing unlocks it until the next page load.
+ */
+function lockSettingsForm() {
+  document.getElementById("settingsLockNote").hidden = false;
+  const form = document.getElementById("settingsForm");
+  form.classList.add("is-locked");
+  form.querySelectorAll("input, button").forEach((el) => {
+    el.disabled = true;
+  });
 }
 
 function setStatus(dotId, textId, online, text) {
