@@ -136,6 +136,40 @@ async def test_config_write_with_valid_token_saves(
     assert cfg["default_bankroll"] == 2500
 
 
+# --- Lock state for the Settings screen ---------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "token, locked, unauthenticated_write",
+    [(None, True, 403), ("", True, 403), (ADMIN_TOKEN, False, 401)],
+    ids=["unset", "empty", "set"],
+)
+async def test_health_lock_flag_matches_the_config_gate(
+    client,
+    stored_keys,
+    no_provider_calls,
+    monkeypatch,
+    token,
+    locked,
+    unauthenticated_write,
+):
+    if token is None:
+        monkeypatch.delenv("ADMIN_TOKEN", raising=False)
+    else:
+        monkeypatch.setenv("ADMIN_TOKEN", token)
+    health = await (await client.get("/api/health")).json()
+    assert health["settings_locked"] is locked
+    # The Settings screen disables itself on this flag, so it must agree with what a save gets.
+    resp = await client.post("/api/config", json=ATTACKER_PAYLOAD)
+    assert resp.status == unauthenticated_write
+
+
+async def test_health_never_includes_the_admin_token(client, monkeypatch):
+    monkeypatch.setenv("ADMIN_TOKEN", ADMIN_TOKEN)
+    body = await (await client.get("/api/health")).text()
+    assert ADMIN_TOKEN not in body
+
+
 # --- CORS ---------------------------------------------------------------------------
 
 
