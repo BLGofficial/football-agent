@@ -227,22 +227,36 @@
             </div>
           </div>
 
-          <!-- Лента с МАЧОВЕ НА ЖИВО и емблеми от API-Football.com -->
-          <div class="fixtures-strip live-strip-bar" id="dashboardLiveStrip">
-            <div class="strip-head-row">
-              <span class="live-indicator-label">
-                <span class="live-red-dot"></span>
-                НА ЖИВО В МОМЕНТА:
-              </span>
+          <!-- Карусел с мачове: на живо (API-Football) и предстоящи (ESPN). Плъзгане = превъртане, докосване = детайли. -->
+          <section class="match-carousel" id="matchCarousel" aria-labelledby="matchCarouselTitle">
+            <h3 class="visually-hidden" id="matchCarouselTitle">Мачове на живо и предстоящи</h3>
+            <div class="mc-filters" role="group" aria-label="Покажи мачове">
+              <button type="button" class="mc-filter" data-filter="live" aria-pressed="true"><span class="live-red-dot" aria-hidden="true"></span>На живо <span class="mc-count">0</span></button>
+              <button type="button" class="mc-filter" data-filter="upcoming" aria-pressed="false">Предстоящи <span class="mc-count">0</span></button>
+              <button type="button" class="mc-filter" data-filter="all" aria-pressed="false">Всички <span class="mc-count">0</span></button>
+            </div>
+            <div class="mc-viewport">
+              <ul class="mc-track" id="matchCarouselTrack" aria-label="Мачове" aria-busy="true">
+                <li class="mc-slide" aria-hidden="true"><span class="mc-card skeleton"></span></li>
+                <li class="mc-slide" aria-hidden="true"><span class="mc-card skeleton"></span></li>
+                <li class="mc-slide" aria-hidden="true"><span class="mc-card skeleton"></span></li>
+              </ul>
+            </div>
+            <div class="mc-controls">
+              <button type="button" class="mc-nav" data-dir="-1" aria-label="Предишен мач" aria-disabled="true">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" /></svg>
+              </button>
+              <span class="mc-position" aria-hidden="true"></span>
+              <button type="button" class="mc-nav" data-dir="1" aria-label="Следващ мач" aria-disabled="true">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" /></svg>
+              </button>
+              <button type="button" class="mc-autoplay" id="mcAutoplayBtn" aria-pressed="true" aria-label="Автоматично превъртане">
+                <svg class="mc-icon-pause" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 3.5v9M10.5 3.5v9" /></svg>
+                <svg class="mc-icon-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.2v9.6L12.6 8z" /></svg>
+              </button>
               <button type="button" class="btn-link-live" id="openAllLiveBtn">Всички на живо →</button>
             </div>
-            <div class="fixtures-chips" id="dashboardLiveChips" aria-busy="true">
-              <span class="visually-hidden">Зареждане на мачовете на живо с емблеми...</span>
-              <span class="skeleton skeleton-chip" aria-hidden="true"></span>
-              <span class="skeleton skeleton-chip" aria-hidden="true"></span>
-              <span class="skeleton skeleton-chip" aria-hidden="true"></span>
-            </div>
-          </div>
+          </section>
 
           <!-- Бърз избор на предстоящи мачове с емблеми -->
           <div class="fixtures-strip">
@@ -402,7 +416,7 @@
 
         <!-- Детайлен Инспектор на Избран Мач на Живо -->
         <div class="sheet-backdrop hidden" id="inspectorBackdrop"></div>
-        <div class="live-inspector-card glass-card hidden" id="liveMatchInspector" role="dialog" aria-labelledby="inspectorTitle">
+        <div class="live-inspector-card glass-card hidden" id="liveMatchInspector" role="dialog" aria-labelledby="inspectorTitle" tabindex="-1">
           <div class="inspector-header">
             <h3 id="inspectorTitle">Детайли за мача на живо</h3>
             <div class="inspector-header-btns">

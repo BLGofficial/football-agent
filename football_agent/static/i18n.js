@@ -59,6 +59,24 @@
     "Стартирай +EV Анализ": "Start +EV Analysis",
     "НА ЖИВО В МОМЕНТА:": "LIVE NOW:",
     "Всички на живо →": "All live →",
+    "Мачове на живо и предстоящи": "Live and upcoming matches",
+    "Покажи мачове": "Show matches",
+    "На живо": "Live",
+    "Предстоящи": "Upcoming",
+    "Всички": "All",
+    "Мачове": "Matches",
+    "Предишен мач": "Previous match",
+    "Следващ мач": "Next match",
+    "Автоматично превъртане": "Auto-advance",
+    "Няма предстоящи мачове в момента.": "No upcoming matches right now.",
+    "Няма мачове в момента.": "No matches right now.",
+    "мач на живо": "live match",
+    "мача на живо": "live matches",
+    "Отвори центъра на живо →": "Open the live centre →",
+    "Начален час": "Kick-off",
+    "Стадион:": "Stadium:",
+    "Статистиката, съставите и коефициентите на живо се появяват след началния сигнал. Дотогава можете да пуснете +EV анализ по пре-мач пазара.":
+      "Live stats, line-ups and odds appear after kick-off. Until then you can run a +EV analysis on the pre-match market.",
     "Зареждане на мачовете на живо с емблеми...": "Loading live matches with crests...",
     "Предстоящи дербита:": "Upcoming fixtures:",
     "Изпълнение на работния процес от SKILL.MD...": "Running the SKILL.MD workflow...",
@@ -183,6 +201,7 @@
     ["Задайте GROQ_API_KEY или ключ в Настройки.", "Set GROQ_API_KEY or a key in Settings."],
     ["Настройките са запазени. Groq:", "Settings saved. Groq:"],
     ["Проверка на статуса и дневната квота в API-Football.com...", "Checking API-Football.com status and daily quota..."],
+    ["Предстоящ мач:", "Upcoming match:"],
   ];
 
   const attributes = ["placeholder", "aria-label", "title"];
