@@ -202,8 +202,6 @@ input:focus-visible { outline: none; }
   letter-spacing: 0.03em;
   color: var(--bone-2);
 }
-.crest-xs { width: 22px; height: 22px; }
-.crest-xs .crest-monogram { font-size: 9px; }
 .crest-sm { width: 30px; height: 30px; }
 .crest-md { width: 42px; height: 42px; }
 .crest-md .crest-monogram { font-size: 14px; }
@@ -513,7 +511,7 @@ input:focus-visible { outline: none; }
   .btn-secondary-sm:hover, .btn-utility:hover, .pwa-top-btn:hover, .pwa-sidebar-btn:hover,
   .icon-close-btn:hover, .mobile-menu-btn:hover { border-color: rgba(214, 236, 222, 0.3); background: rgba(255, 255, 255, 0.06); }
   .btn-utility.accent:hover, .quick-chat-toggle-btn:hover { background: rgba(200, 242, 58, 0.18); }
-  .fixture-chip:hover, .prompt-pill:hover { border-color: var(--volt-edge); color: var(--bone); }
+  .prompt-pill:hover { border-color: var(--volt-edge); color: var(--bone); }
   .mc-card:hover, .mc-filter:hover:not([aria-pressed="true"]) { border-color: var(--seam-strong); }
   .mc-nav:hover:not([aria-disabled="true"]), .mc-autoplay:hover { border-color: rgba(214, 236, 222, 0.3); background: rgba(255, 255, 255, 0.06); }
   .live-match-card:hover, .history-card:hover { border-color: var(--seam-strong); }
@@ -621,26 +619,6 @@ input::placeholder { color: var(--lichen); opacity: 1; }
 }
 .odds-triple input:disabled { color: var(--lichen); font: 500 14px var(--font-sans); text-align: left; opacity: 1; }
 
-/* Upcoming chips */
-.fixtures-strip { margin-top: 18px; }
-.fixtures-label { display: block; margin-bottom: 9px; font: 600 13px var(--font-sans); color: var(--lichen); }
-.fixtures-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.fixture-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 38px;
-  flex-shrink: 0;
-  padding: 0 12px 0 6px;
-  border-radius: 999px;
-  border: 1px solid var(--seam-strong);
-  background: rgba(255, 255, 255, 0.03);
-  color: var(--bone-2);
-  font: 600 13.5px var(--font-sans);
-  white-space: nowrap;
-  scroll-snap-align: start;
-  transition: border-color 0.15s ease, color 0.15s ease;
-}
 .loading-inline-text { font-size: 13.5px; color: var(--lichen); }
 
 /* Match carousel: native scroll-snap does the swiping; app.js only sets --d on each slide
@@ -1648,17 +1626,6 @@ li::marker { color: var(--volt); }
   #matchQueryInput, .chat-input-bar input, .drawer-input-row input, .live-filter-input,
   .odds-triple input, .calc-form > input { font-size: 16px; }
 
-  /* Chips scroll sideways instead of stacking six tall rows. */
-  .fixtures-chips {
-    flex-wrap: nowrap;
-    margin: 0 -16px;
-    padding: 0 16px 2px;
-    overflow-x: auto;
-    scroll-snap-type: x proximity;
-    scroll-padding-inline: 16px;
-    scrollbar-width: none;
-  }
-  .fixtures-chips::-webkit-scrollbar { display: none; }
   /* The carousel runs edge to edge of the search card: the centred match gets the room. */
   .match-carousel { margin-inline: -16px; border-inline: 0; border-radius: 0; }
 

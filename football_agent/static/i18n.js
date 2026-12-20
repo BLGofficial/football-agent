@@ -78,7 +78,6 @@
     "Статистиката, съставите и коефициентите на живо се появяват след началния сигнал. Дотогава можете да пуснете +EV анализ по пре-мач пазара.":
       "Live stats, line-ups and odds appear after kick-off. Until then you can run a +EV analysis on the pre-match market.",
     "Зареждане на мачовете на живо с емблеми...": "Loading live matches with crests...",
-    "Предстоящи дербита:": "Upcoming fixtures:",
     "Изпълнение на работния процес от SKILL.MD...": "Running the SKILL.MD workflow...",
     "API-Football & Данни": "API-Football & Data",
     "Състави, съдия, време, коеф.": "Lineups, referee, weather, odds",

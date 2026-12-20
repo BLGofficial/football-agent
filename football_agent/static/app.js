@@ -247,7 +247,7 @@ function buildCrestProxyUrl(logoUrl, teamName) {
 
 /* ESPN serves 500px PNGs (~120 KB each) for crests shown at 22–68px. Its resizer is on the
    same allow-listed host, so asking for the display size cuts each crest to ~10–15 KB. */
-const CREST_PX = { "crest-xs": 64, "crest-sm": 64, "crest-md": 96, "crest-lg": 160 };
+const CREST_PX = { "crest-sm": 64, "crest-md": 96, "crest-lg": 160 };
 
 /**
  * Rewrites an ESPN team-logo URL to a resized variant; other hosts pass through unchanged.
@@ -655,20 +655,6 @@ function emptyStateHtml(message, actionLabel, actionView) {
     ? `<button type="button" class="btn-utility accent" data-goto-view="${escapeHtml(actionView)}">${escapeHtml(actionLabel)}</button>`
     : "";
   return `<div class="empty-state" role="status"><span>${escapeHtml(message)}</span>${action}</div>`;
-}
-
-function decorateStaticUpcomingChips() {
-  document.querySelectorAll("#upcomingFixturesChips .fixture-chip").forEach((chip) => {
-    const m = chip.dataset.match || chip.textContent || "";
-    const parts = m.split(/\s*[–—-]\s*/);
-    if (parts.length === 2) {
-      chip.innerHTML = `
-        ${teamCrestHtml("", parts[0], "crest-xs")}
-        <span>${escapeHtml(parts[0])} – ${escapeHtml(parts[1])}</span>
-        ${teamCrestHtml("", parts[1], "crest-xs")}
-      `;
-    }
-  });
 }
 
 /* === МАЧОВЕ НА ЖИВО С ЕМБЛЕМИ ОТ API-FOOTBALL.COM === */
@@ -1529,35 +1515,10 @@ async function loadUpcomingFixtures() {
   try {
     const resp = await fetch("/api/fixtures");
     const data = await resp.json();
-    if (!(data.ok && Array.isArray(data.fixtures) && data.fixtures.length > 0)) {
-      carousel.upcoming = [];
-      decorateStaticUpcomingChips();
-    } else {
-      carousel.upcoming = data.fixtures.slice(0, CAROUSEL_LIVE_CAP);
-      const box = document.getElementById("upcomingFixturesChips");
-      box.innerHTML = "";
-      data.fixtures.slice(0, 6).forEach((fx) => {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "fixture-chip";
-        btn.title = `${fx.league_bg} • ${fx.date_bg} ${fx.time_bg} ч.`;
-        btn.innerHTML = `
-          ${teamCrestHtml(fx.home_logo, fx.home_bg, "crest-xs")}
-          <span>${escapeHtml(fx.label_bg)} • ${escapeHtml(fx.date_bg)}</span>
-          ${teamCrestHtml(fx.away_logo, fx.away_bg, "crest-xs")}
-        `;
-        btn.addEventListener("click", () => {
-          document.getElementById("matchQueryInput").value = fx.label_bg;
-          startMatchWorkflow(fx.label_bg, null);
-        });
-        box.appendChild(btn);
-      });
-      staggerIn(box, "fixtures");
-    }
+    carousel.upcoming = data.ok && Array.isArray(data.fixtures) ? data.fixtures.slice(0, CAROUSEL_LIVE_CAP) : [];
   } catch (_) {
-    // Static chips stay usable offline; crests are only worth fetching when nothing replaces them.
+    // An empty list, not null: null means "still loading" and would keep the placeholders up.
     carousel.upcoming = [];
-    decorateStaticUpcomingChips();
   }
   renderMatchCarousel();
 }
@@ -2315,14 +2276,6 @@ function bindEvents() {
     e.preventDefault();
     const val = document.getElementById("matchQueryInput").value;
     startMatchWorkflow(val, null);
-  });
-
-  document.querySelectorAll("#upcomingFixturesChips .fixture-chip").forEach((chip) => {
-    chip.addEventListener("click", () => {
-      const m = chip.dataset.match;
-      document.getElementById("matchQueryInput").value = m;
-      startMatchWorkflow(m, null);
-    });
   });
 
   document.getElementById("globalBankrollInput").addEventListener("change", () => {
