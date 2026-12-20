@@ -247,7 +247,7 @@ function buildCrestProxyUrl(logoUrl, teamName) {
 
 /* ESPN serves 500px PNGs (~120 KB each) for crests shown at 22–68px. Its resizer is on the
    same allow-listed host, so asking for the display size cuts each crest to ~10–15 KB. */
-const CREST_PX = { "crest-xs": 64, "crest-sm": 64, "crest-md": 96, "crest-lg": 160 };
+const CREST_PX = { "crest-sm": 64, "crest-md": 96, "crest-lg": 160 };
 
 /**
  * Rewrites an ESPN team-logo URL to a resized variant; other hosts pass through unchanged.
@@ -477,6 +477,10 @@ function switchView(viewName, { push = true, animate = true } = {}) {
   const prev = state.activeView;
   const changed = prev !== viewName;
   if (push && changed) history.pushState({ view: viewName }, "", viewUrl(viewName));
+  // An overlay inspector belongs to the view it was opened from (e.g. Back while it is open).
+  if (changed && document.getElementById("liveMatchInspector")?.classList.contains("is-overlay")) {
+    closeLiveMatchInspector({ restoreFocus: false });
+  }
 
   const panel = document.getElementById(`view-${viewName}`);
   const update = () => {
@@ -564,6 +568,7 @@ async function handleInstallPwaClick() {
 async function initApp() {
   initPwaSupport();
   bindEvents();
+  initMatchCarousel();
 
   // Поддръжка за PWA стартови преки пътища и споделими адреси (?view=live | ?view=chat ...)
   const startView = viewFromLocation();
@@ -652,22 +657,40 @@ function emptyStateHtml(message, actionLabel, actionView) {
   return `<div class="empty-state" role="status"><span>${escapeHtml(message)}</span>${action}</div>`;
 }
 
-function decorateStaticUpcomingChips() {
-  document.querySelectorAll("#upcomingFixturesChips .fixture-chip").forEach((chip) => {
-    const m = chip.dataset.match || chip.textContent || "";
-    const parts = m.split(/\s*[–—-]\s*/);
-    if (parts.length === 2) {
-      chip.innerHTML = `
-        ${teamCrestHtml("", parts[0], "crest-xs")}
-        <span>${escapeHtml(parts[0])} – ${escapeHtml(parts[1])}</span>
-        ${teamCrestHtml("", parts[1], "crest-xs")}
-      `;
-    }
-  });
+/* === МАЧОВЕ НА ЖИВО С ЕМБЛЕМИ ОТ API-FOOTBALL.COM === */
+// Same as the server's /api/live cache, so each refresh costs at most one API-Football call.
+const LIVE_REFRESH_MS = 120_000;
+let liveLoad = null;
+let liveRefreshTimer = 0;
+let liveAttemptAt = 0;
+
+/** Load /api/live into the carousel and the Live grid; one load at a time unless forced. */
+function loadLiveMatches(forceRefresh = false) {
+  if (liveLoad && !forceRefresh) return liveLoad;
+  const run = fetchLiveMatchesIntoUi(forceRefresh);
+  liveLoad = run;
+  run.finally(() => {
+    if (liveLoad === run) liveLoad = null;
+    scheduleLiveRefresh();
+  }).catch(() => {});
+  return run;
 }
 
-/* === МАЧОВЕ НА ЖИВО С ЕМБЛЕМИ ОТ API-FOOTBALL.COM === */
-async function loadLiveMatches(forceRefresh = false) {
+/**
+ * Next refresh two minutes after the last attempt, and only while the tab is visible and something
+ * is live: each one can cost an API-Football call, and the free plan has 100 a day.
+ */
+function scheduleLiveRefresh() {
+  clearTimeout(liveRefreshTimer);
+  liveRefreshTimer = 0;
+  if (document.hidden || state.liveMatches.length === 0 || liveLoad) return;
+  const wait = LIVE_REFRESH_MS - (Date.now() - liveAttemptAt);
+  if (wait <= 0) loadLiveMatches(false);
+  else liveRefreshTimer = setTimeout(() => loadLiveMatches(false), wait);
+}
+
+async function fetchLiveMatchesIntoUi(forceRefresh) {
+  liveAttemptAt = Date.now();
   const refreshBtn = document.getElementById("refreshLiveBtn");
   if (refreshBtn) refreshBtn.disabled = true;
 
@@ -675,14 +698,12 @@ async function loadLiveMatches(forceRefresh = false) {
     const url = forceRefresh ? "/api/live?refresh=1" : "/api/live";
     const resp = await fetch(url);
     const data = await resp.json();
-    const dashChips = document.getElementById("dashboardLiveChips");
     const grid = document.getElementById("liveMatchesGrid");
-    dashChips.removeAttribute("aria-busy");
     grid.removeAttribute("aria-busy");
     if (!data.ok) {
       const msg = data.error || "Мачовете на живо са недостъпни в момента.";
       const needsKey = data.configured === false;
-      dashChips.innerHTML = `<span class="loading-inline-text">${escapeHtml(msg)}</span>`;
+      showCarouselLiveError(msg);
       grid.innerHTML = emptyStateHtml(msg, needsKey ? "Настройки & Ключове" : "", "settings");
       document.getElementById("liveCountNavBadge").textContent = "НА ЖИВО";
       if (needsKey) setStatus("sidebarAfStatusDot", "sidebarAfStatusText", false, "API-Football: Не е конфигуриран");
@@ -700,35 +721,16 @@ async function loadLiveMatches(forceRefresh = false) {
     document.getElementById("liveUpdatedSubtitle").textContent =
       `Активни мачове на живо: ${count} • Последно обновяване: ${data.updated_at || "току-що"}`;
 
-    // 1. Рендериране на лентата с мачове на живо и емблеми в Главното табло
-    if (count === 0) {
-      dashChips.innerHTML = `<span class="loading-inline-text">В момента няма активни срещи на живо.</span>`;
-    } else {
-      dashChips.innerHTML = "";
-      state.liveMatches.slice(0, 6).forEach((m) => {
-        const chip = document.createElement("button");
-        chip.type = "button";
-        chip.className = "fixture-chip live-chip";
-        const minTxt = m.minute_str || m.status_bg;
-        chip.title = `${m.league_bg} (${m.country_bg}) — Кликнете за пълен +EV анализ на живо!`;
-        chip.innerHTML = `
-          <span class="chip-min-tag">${escapeHtml(minTxt)}</span>
-          ${teamCrestHtml(m.home_logo, m.home_bg, "crest-xs")}
-          <span>${escapeHtml(m.home_bg)}</span>
-          <span class="chip-score-pill">${m.goals_home ?? 0}:${m.goals_away ?? 0}</span>
-          <span>${escapeHtml(m.away_bg)}</span>
-          ${teamCrestHtml(m.away_logo, m.away_bg, "crest-xs")}
-        `;
-        chip.addEventListener("click", () => {
-          document.getElementById("matchQueryInput").value = m.label_bg;
-          startMatchWorkflow(m.label_bg, m.fixture_id);
-        });
-        dashChips.appendChild(chip);
-      });
-      staggerIn(dashChips, `live-${data.updated_at || ""}-${count}`);
+    carousel.liveReady = true;
+    carousel.liveError = "";
+    if (!carousel.picked) {
+      // The first answer picks the opening filter; after that only the user changes it.
+      carousel.picked = true;
+      carousel.filter = count > 0 ? "live" : "upcoming";
     }
+    renderMatchCarousel();
 
-    // 2. Рендериране на пълната решетка в „Мачове на Живо“
+    // Пълната решетка в „Мачове на Живо“
     renderLiveMatchesGrid();
   } catch (err) {
     liveCards.clear();
@@ -736,7 +738,8 @@ async function loadLiveMatches(forceRefresh = false) {
     grid.removeAttribute("aria-busy");
     const msg = `Грешка при зареждане на мачовете на живо: ${err.message}`;
     grid.innerHTML = emptyStateHtml(msg);
-    document.getElementById("dashboardLiveChips").innerHTML = `<span class="loading-inline-text">${escapeHtml(msg)}</span>`;
+    // A failed refresh keeps the cards already on the dashboard; only a first failure says so.
+    if (!carousel.liveReady) showCarouselLiveError(msg);
   } finally {
     if (refreshBtn) refreshBtn.disabled = false;
   }
@@ -805,6 +808,12 @@ function flash(el, keyframes, duration) {
   el.animate(keyframes, { duration, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
 }
 
+const GOAL_FLASH = [
+  { transform: "scale(1)", color: "#e8efea" },
+  { transform: "scale(1.3)", color: "#c8f23a", offset: 0.18 },
+  { transform: "scale(1)", color: "#e8efea" },
+];
+
 function patchLiveCard(entry, m) {
   const { el, m: prev } = entry;
   const q = (f) => el.querySelector(`[data-f="${f}"]`);
@@ -818,11 +827,7 @@ function patchLiveCard(entry, m) {
     if ((m[key] ?? 0) === (prev[key] ?? 0)) return;
     const span = q(f);
     span.textContent = m[key] ?? 0;
-    flash(span, [
-      { transform: "scale(1)", color: "#e8efea" },
-      { transform: "scale(1.3)", color: "#c8f23a", offset: 0.18 },
-      { transform: "scale(1)", color: "#e8efea" },
-    ], 1200);
+    flash(span, GOAL_FLASH, 1200);
     scored = true;
   });
   if (scored) {
@@ -895,6 +900,393 @@ function applyLiveFilter() {
   }
 }
 
+/* === КАРУСЕЛ С МАЧОВЕ В ТАБЛОТО ===
+   Native horizontal scroll-snap does the swiping, so a swipe is a scroll and never a click:
+   only a tap opens the inspector. This code adds the depth effect (--d per slide), autoplay,
+   and keyed in-place updates, so a refresh never rebuilds cards or reloads crests. */
+const CAROUSEL_LIVE_CAP = 12; // the Live screen lists the rest; a "more" card links there
+const AUTOPLAY_MS = 4500; // the original carousel's delay
+
+const carousel = {
+  filter: "live",
+  picked: false, // set by the first /api/live answer or by the user, whichever comes first
+  upcoming: null, // ESPN fixtures; null until /api/fixtures answers
+  liveReady: false,
+  liveError: "",
+  slides: new Map(), // key -> { el, item }
+  centres: [], // slide centres in the track's scroll coordinates
+  index: 0, // slide nearest the centre right now
+  target: -1, // slide a smooth scroll is heading to, so quick presses add up; -1 when none
+  targetTimer: 0,
+  autoplay: true, // the pause button
+  hover: false,
+  focusWithin: false,
+  inView: false,
+  holdUntil: 0,
+  timer: 0,
+  raf: 0,
+};
+
+const carouselSlideEls = () => Array.from(document.querySelectorAll("#matchCarouselTrack > .mc-slide[data-key]"));
+
+/** Minute while the ball is rolling; the status word at half-time, when a minute would look frozen. */
+function liveBadgeText(m) {
+  return m.status_short === "HT" ? m.status_bg || "" : m.minute_str || m.status_bg || "";
+}
+
+/** "19.12.2026" -> "19.12": the card has room for the day; the inspector shows the full date. */
+const shortDate = (d) => String(d || "").replace(/^(\d{1,2}\.\d{1,2})\.\d{4}$/, "$1");
+
+function carouselItems() {
+  const live = state.liveMatches.slice(0, CAROUSEL_LIVE_CAP).map((m) => ({ key: `live-${m.fixture_id}`, kind: "live", m }));
+  const extra = state.liveMatches.length - CAROUSEL_LIVE_CAP;
+  const more = extra > 0 ? [{ key: "more", kind: "more", n: extra }] : [];
+  const upcoming = (carousel.upcoming || []).map((fx) => ({ key: `fx-${fx.id || fx.label_bg}`, kind: "upcoming", fx }));
+  if (carousel.filter === "upcoming") return upcoming;
+  if (carousel.filter === "all") return [...live, ...more, ...upcoming];
+  return [...live, ...more];
+}
+
+/** Message for an empty filter; "" while its data is still loading, so the skeleton stays. */
+function carouselEmptyText() {
+  const liveLoading = !carousel.liveReady && !carousel.liveError;
+  if (carousel.filter === "upcoming") return carousel.upcoming === null ? "" : "Няма предстоящи мачове в момента.";
+  if (carousel.filter === "live") return liveLoading ? "" : carousel.liveError || "В момента няма активни срещи на живо.";
+  if (liveLoading || carousel.upcoming === null) return "";
+  return carousel.liveError || "Няма мачове в момента.";
+}
+
+function showCarouselLiveError(msg) {
+  carousel.liveError = msg;
+  if (!carousel.picked) {
+    carousel.picked = true;
+    carousel.filter = "upcoming";
+  }
+  renderMatchCarousel();
+}
+
+function buildCarouselSlide(it) {
+  const li = document.createElement("li");
+  li.className = "mc-slide";
+  li.dataset.key = it.key;
+  if (it.kind === "more") {
+    li.innerHTML = `<button type="button" class="mc-card mc-more">
+        <span class="mc-more-count">+${it.n}</span>
+        <span class="mc-more-label">${it.n === 1 ? "мач на живо" : "мача на живо"}</span>
+        <span class="mc-more-cta">Отвори центъра на живо →</span>
+      </button>`;
+    return li;
+  }
+  if (it.kind === "live") {
+    const m = it.m;
+    const lg = m.league_logo
+      ? `<img class="lmc-league-logo" src="${escapeHtml(buildCrestProxyUrl(m.league_logo, ""))}" alt="" width="16" height="16" loading="lazy" decoding="async" onerror="this.hidden=true" />`
+      : "";
+    li.innerHTML = `<button type="button" class="mc-card is-live" aria-haspopup="dialog">
+        <span class="mc-card-top">
+          <span class="mc-league">${lg}<span>${escapeHtml(m.league_bg)}</span></span>
+          <span class="lmc-minute-badge"><span class="live-red-dot"></span><span data-f="minute">${escapeHtml(liveBadgeText(m))}</span></span>
+        </span>
+        <span class="lmc-scoreboard" style="--clock:${matchClock(m).toFixed(3)}">
+          <span class="lmc-team">${teamCrestHtml(m.home_logo, m.home_bg, "crest-md")}<span class="lmc-team-name">${escapeHtml(m.home_bg)}</span></span>
+          <span class="lmc-score"><span class="lmc-goal" data-f="gh">${escapeHtml(String(m.goals_home ?? 0))}</span><span class="lmc-sep">:</span><span class="lmc-goal" data-f="ga">${escapeHtml(String(m.goals_away ?? 0))}</span></span>
+          <span class="lmc-team away">${teamCrestHtml(m.away_logo, m.away_bg, "crest-md")}<span class="lmc-team-name">${escapeHtml(m.away_bg)}</span></span>
+        </span>
+        <span class="mc-meta">${escapeHtml([m.venue_name, m.city].filter(Boolean).join(", "))}</span>
+      </button>`;
+  } else {
+    const fx = it.fx;
+    li.innerHTML = `<button type="button" class="mc-card is-upcoming" aria-haspopup="dialog">
+        <span class="mc-card-top">
+          <span class="mc-league"><span>${escapeHtml(fx.league_bg)}</span></span>
+          <span class="mc-date-badge">${escapeHtml(shortDate(fx.date_bg))}</span>
+        </span>
+        <span class="lmc-scoreboard">
+          <span class="lmc-team">${teamCrestHtml(fx.home_logo, fx.home_bg, "crest-md")}<span class="lmc-team-name">${escapeHtml(fx.home_bg)}</span></span>
+          <span class="mc-kickoff">${escapeHtml(fx.time_bg)}</span>
+          <span class="lmc-team away">${teamCrestHtml(fx.away_logo, fx.away_bg, "crest-md")}<span class="lmc-team-name">${escapeHtml(fx.away_bg)}</span></span>
+        </span>
+        <span class="mc-meta">${escapeHtml([fx.venue, fx.city].filter(Boolean).join(", "))}</span>
+      </button>`;
+  }
+  // Each name follows its crest, so alt text, titles and monograms would read every team twice.
+  li.querySelectorAll(".team-crest").forEach((c) => {
+    c.removeAttribute("title");
+    c.querySelector("img")?.setAttribute("alt", "");
+    c.querySelector(".crest-monogram")?.setAttribute("aria-hidden", "true");
+  });
+  return li;
+}
+
+function patchCarouselSlide(entry, it) {
+  const prev = entry.item;
+  const el = entry.el;
+  entry.item = it;
+  if (it.kind === "more") {
+    if (it.n !== prev.n) {
+      el.querySelector(".mc-more-count").textContent = `+${it.n}`;
+      el.querySelector(".mc-more-label").textContent = it.n === 1 ? "мач на живо" : "мача на живо";
+    }
+    return;
+  }
+  if (it.kind !== "live") return; // fixtures are fetched once per page load and never change
+  const { m } = it;
+  const p = prev.m;
+  const badge = liveBadgeText(m);
+  if (badge !== liveBadgeText(p)) el.querySelector('[data-f="minute"]').textContent = badge;
+  el.querySelector(".lmc-scoreboard").style.setProperty("--clock", matchClock(m).toFixed(3));
+  [["gh", "goals_home"], ["ga", "goals_away"]].forEach(([f, key]) => {
+    if ((m[key] ?? 0) === (p[key] ?? 0)) return;
+    const span = el.querySelector(`[data-f="${f}"]`);
+    span.textContent = m[key] ?? 0;
+    flash(span, GOAL_FLASH, 1200);
+  });
+}
+
+/**
+ * Draw the carousel for the current filter, reusing each card's element by key.
+ * @param {{reset?: boolean}} [opts] reset: start from the first card (a new filter).
+ */
+function renderMatchCarousel({ reset = false } = {}) {
+  const track = document.getElementById("matchCarouselTrack");
+  if (!track) return;
+  const liveN = state.liveMatches.length;
+  const upN = (carousel.upcoming || []).length;
+  [["live", liveN], ["upcoming", upN], ["all", liveN + upN]].forEach(([f, n]) => {
+    const el = document.querySelector(`.mc-filter[data-filter="${f}"] .mc-count`);
+    if (el && el.textContent !== String(n)) el.textContent = String(n);
+  });
+  document.querySelectorAll(".mc-filter").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.filter === carousel.filter)));
+
+  const items = carouselItems();
+  const centred = reset ? null : carouselSlideEls()[carouselCurrent()]?.dataset.key;
+  const hadSlides = carousel.slides.size > 0;
+  if (items.length === 0) {
+    const msg = carouselEmptyText();
+    if (!msg) return;
+    carousel.slides.clear();
+    track.innerHTML = `<li class="mc-slide mc-empty"><p class="loading-inline-text">${escapeHtml(msg)}</p></li>`;
+    track.removeAttribute("aria-busy");
+    carousel.centres = [];
+    carousel.index = 0;
+    updateCarouselUi();
+    return;
+  }
+
+  // Skeletons and empty messages carry no key.
+  track.querySelectorAll(":scope > li:not([data-key])").forEach((li) => li.remove());
+  const keys = items.map((it) => it.key);
+  const keep = new Set(keys);
+  carousel.slides.forEach((entry, key) => {
+    if (keep.has(key)) return;
+    entry.el.remove();
+    carousel.slides.delete(key);
+  });
+  items.forEach((it) => {
+    const entry = carousel.slides.get(it.key);
+    if (entry) patchCarouselSlide(entry, it);
+    else carousel.slides.set(it.key, { el: buildCarouselSlide(it), item: it });
+  });
+  if (Array.from(track.children, (li) => li.dataset.key).join("|") !== keys.join("|")) {
+    const frag = document.createDocumentFragment();
+    keys.forEach((k) => frag.appendChild(carousel.slides.get(k).el));
+    track.append(frag);
+  }
+  track.removeAttribute("aria-busy");
+  staggerIn(track, `carousel-${carousel.filter}`);
+  measureCarousel();
+  const at = centred ? keys.indexOf(centred) : -1;
+  const target = at >= 0 ? at : 0;
+  // Leave a scroll in progress alone when the centred card kept its place.
+  if (reset || !hadSlides || target !== carouselCurrent()) goToCarouselSlide(target, { instant: true });
+  else updateCarouselDepth();
+}
+
+function measureCarousel() {
+  carousel.centres = carouselSlideEls().map((s) => s.offsetLeft + s.offsetWidth / 2);
+}
+
+/** The slide the carousel is on, or heading to while a smooth scroll runs. */
+const carouselCurrent = () => (carousel.target >= 0 ? carousel.target : carousel.index);
+
+function clearCarouselTarget() {
+  clearTimeout(carousel.targetTimer);
+  carousel.target = -1;
+}
+
+/** Scroll so slide i sits in the centre (clamped); smooth unless instant or motion is reduced. */
+function goToCarouselSlide(i, { instant = false } = {}) {
+  const track = document.getElementById("matchCarouselTrack");
+  const n = carousel.centres.length;
+  if (!track || n === 0) return void updateCarouselUi();
+  const idx = Math.max(0, Math.min(n - 1, i));
+  const left = Math.round(carousel.centres[idx] - track.clientWidth / 2);
+  clearCarouselTarget();
+  if (instant || reducedMotion.matches || !track.clientWidth) {
+    carousel.index = idx;
+    track.scrollLeft = left;
+    updateCarouselDepth();
+    return;
+  }
+  carousel.target = idx;
+  // Smooth scrolls end within ~0.6 s; if one is cut short, stop steering by its target.
+  carousel.targetTimer = setTimeout(() => {
+    carousel.target = -1;
+    updateCarouselUi();
+  }, 1000);
+  track.scrollTo({ left, behavior: "smooth" });
+  updateCarouselUi();
+}
+
+/** Per-frame scroll work: --d (0 centred .. 1 a card away) for the depth effect, and the index. */
+function updateCarouselDepth() {
+  carousel.raf = 0;
+  const track = document.getElementById("matchCarouselTrack");
+  const slides = carouselSlideEls();
+  const { centres } = carousel;
+  // Hidden (another view): no geometry to read; keep the index until it is shown again.
+  if (!track || !track.clientWidth || slides.length === 0 || centres.length !== slides.length) return void updateCarouselUi();
+  const mid = track.scrollLeft + track.clientWidth / 2;
+  const step = centres.length > 1 ? centres[1] - centres[0] : track.clientWidth;
+  let nearest = 0;
+  slides.forEach((s, i) => {
+    const off = Math.abs(centres[i] - mid);
+    if (off < Math.abs(centres[nearest] - mid)) nearest = i;
+    const d = Math.min(1, off / step).toFixed(3);
+    if (s.style.getPropertyValue("--d") !== d) s.style.setProperty("--d", d);
+  });
+  carousel.index = nearest;
+  if (carousel.target >= 0 && Math.abs(centres[carousel.target] - mid) < 1.5) clearCarouselTarget();
+  updateCarouselUi();
+}
+
+function updateCarouselUi() {
+  const n = carousel.centres.length;
+  const at = carouselCurrent();
+  const pos = document.querySelector(".mc-position");
+  const text = n ? `${at + 1} / ${n}` : "";
+  if (pos && pos.textContent !== text) pos.textContent = text;
+  document.querySelectorAll(".mc-nav").forEach((b) => {
+    const blocked = String(n === 0 || (Number(b.dataset.dir) < 0 ? at <= 0 : at >= n - 1));
+    if (b.getAttribute("aria-disabled") !== blocked) b.setAttribute("aria-disabled", blocked);
+  });
+}
+
+function autoplayAllowed() {
+  return carousel.inView && !carousel.hover && !carousel.focusWithin && !document.hidden
+    && Date.now() >= carousel.holdUntil && carousel.centres.length > 1
+    && !isShown(document.getElementById("liveMatchInspector"));
+}
+
+/** Restart the 4.5 s countdown; nothing runs while autoplay is paused or motion is reduced. */
+function restartAutoplay() {
+  clearTimeout(carousel.timer);
+  carousel.timer = 0;
+  if (!carousel.autoplay || reducedMotion.matches) return;
+  carousel.timer = setTimeout(() => {
+    if (autoplayAllowed()) {
+      // Rewind at the end: a seamless loop would need cloned slides in the tab order.
+      const next = carouselCurrent() + 1;
+      goToCarouselSlide(next < carousel.centres.length ? next : 0);
+    }
+    restartAutoplay();
+  }, AUTOPLAY_MS);
+}
+
+function initMatchCarousel() {
+  const root = document.getElementById("matchCarousel");
+  const track = document.getElementById("matchCarouselTrack");
+  if (!root || !track) return;
+
+  root.querySelector(".mc-filters").addEventListener("click", (e) => {
+    const btn = e.target.closest(".mc-filter");
+    if (!btn || btn.dataset.filter === carousel.filter) return;
+    carousel.filter = btn.dataset.filter;
+    carousel.picked = true;
+    renderMatchCarousel({ reset: true });
+    restartAutoplay();
+  });
+  root.querySelectorAll(".mc-nav").forEach((btn) => btn.addEventListener("click", () => {
+    if (btn.getAttribute("aria-disabled") === "true") return;
+    goToCarouselSlide(carouselCurrent() + Number(btn.dataset.dir));
+    restartAutoplay();
+  }));
+  document.getElementById("mcAutoplayBtn").addEventListener("click", (e) => {
+    carousel.autoplay = !carousel.autoplay;
+    e.currentTarget.setAttribute("aria-pressed", String(carousel.autoplay));
+    restartAutoplay();
+  });
+
+  track.addEventListener("click", (e) => {
+    const card = e.target.closest(".mc-card");
+    const entry = card && carousel.slides.get(card.closest(".mc-slide")?.dataset.key);
+    if (!entry) return;
+    const it = entry.item;
+    if (it.kind === "more") switchView("live");
+    else if (it.kind === "live") openLiveMatchInspector(it.m.fixture_id, it.m.label_bg, card);
+    else openUpcomingInspector(it.fx, card);
+  });
+  track.addEventListener("scroll", () => {
+    if (!carousel.raf) carousel.raf = requestAnimationFrame(updateCarouselDepth);
+  }, { passive: true });
+  track.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    const slides = carouselSlideEls();
+    const i = slides.indexOf(e.target.closest(".mc-slide"));
+    if (i < 0) return;
+    e.preventDefault();
+    const j = Math.max(0, Math.min(slides.length - 1, i + (e.key === "ArrowRight" ? 1 : -1)));
+    slides[j].querySelector(".mc-card").focus({ preventScroll: true });
+  });
+  track.addEventListener("focusin", (e) => {
+    // Tabbing (or arrowing) to a side card brings it to the centre, as the original carousel did.
+    const i = carouselSlideEls().indexOf(e.target.closest(".mc-slide"));
+    if (i >= 0 && i !== carouselCurrent()) goToCarouselSlide(i);
+  });
+
+  // Autoplay waits while someone reads or steers the carousel (pause on hover and focus).
+  root.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") carousel.hover = true; });
+  root.addEventListener("pointerleave", (e) => {
+    if (e.pointerType !== "mouse") return;
+    carousel.hover = false;
+    restartAutoplay();
+  });
+  root.addEventListener("focusin", () => { carousel.focusWithin = true; });
+  root.addEventListener("focusout", (e) => {
+    carousel.focusWithin = root.contains(e.relatedTarget);
+    if (!carousel.focusWithin) restartAutoplay();
+  });
+  const hold = () => {
+    // The finger or wheel now steers: drop any button-driven target.
+    clearCarouselTarget();
+    carousel.holdUntil = Date.now() + 2 * AUTOPLAY_MS;
+    restartAutoplay();
+  };
+  track.addEventListener("pointerdown", hold, { passive: true });
+  track.addEventListener("wheel", hold, { passive: true });
+
+  // Card width follows the container (cqi), so re-measure on width changes, including the
+  // dashboard coming back from display:none.
+  let width = 0;
+  new ResizeObserver(([entry]) => {
+    const w = Math.round(entry.contentRect.width);
+    if (w === width) return;
+    width = w;
+    measureCarousel();
+    goToCarouselSlide(carouselCurrent(), { instant: true });
+  }).observe(track.parentElement);
+  new IntersectionObserver(([entry]) => {
+    carousel.inView = entry.isIntersecting;
+    if (carousel.inView) restartAutoplay();
+  }, { threshold: 0.5 }).observe(track);
+  reducedMotion.addEventListener("change", restartAutoplay);
+  document.addEventListener("visibilitychange", () => {
+    restartAutoplay();
+    scheduleLiveRefresh();
+  });
+  restartAutoplay();
+}
+
 const isCompactLayout = () => window.matchMedia("(max-width: 880px)").matches;
 
 function priceDrift(value, ref) {
@@ -911,27 +1303,95 @@ function priceRow(label, odds, ref, rowClass = "") {
   return `<div class="price-row ${rowClass}"><span class="price-book">${label}</span>${cells}</div>`;
 }
 
-function closeLiveMatchInspector() {
-  hideEl(document.getElementById("liveMatchInspector"));
-  hideEl(document.getElementById("inspectorBackdrop"));
+let inspectorTrigger = null;
+
+/** Keep Tab and screen readers inside an overlay inspector; it lives outside both containers. */
+function setPageInert(on) {
+  document.querySelector(".app-shell").inert = on;
+  const nav = document.getElementById("mobileBottomNav");
+  if (nav) nav.inert = on;
 }
 
-async function openLiveMatchInspector(fixtureId, labelBg) {
+/**
+ * Show the inspector where it was opened from. On the desktop Live screen it stays an inline card;
+ * anywhere else it is an overlay (bottom sheet on phones, side panel on desktop) at body level,
+ * because #view-live is display:none outside the Live screen.
+ * @param {HTMLElement|null} trigger Gets focus back when the overlay closes.
+ */
+function presentInspector(trigger) {
   const inspector = document.getElementById("liveMatchInspector");
-  const bodyEl = document.getElementById("inspectorBody");
+  const backdrop = document.getElementById("inspectorBackdrop");
+  const overlay = isCompactLayout() || state.activeView !== "live";
+  if (overlay && inspector.parentElement !== document.body) document.body.append(backdrop, inspector);
+  if (!overlay && !inspector.closest("#view-live")) document.getElementById("liveMatchesGrid").before(backdrop, inspector);
+  inspector.classList.toggle("is-overlay", overlay);
+  backdrop.classList.toggle("is-overlay", overlay);
+  if (overlay) inspector.setAttribute("aria-modal", "true");
+  else inspector.removeAttribute("aria-modal");
+  inspectorTrigger = trigger || null;
   showEl(inspector);
-  showEl(document.getElementById("inspectorBackdrop"));
+  showEl(backdrop);
+  if (overlay) {
+    setPageInert(true);
+    inspector.scrollTop = 0;
+    inspector.focus({ preventScroll: true });
+  } else {
+    inspector.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+}
+
+function closeLiveMatchInspector({ restoreFocus = true } = {}) {
+  const inspector = document.getElementById("liveMatchInspector");
+  const wasShown = isShown(inspector);
+  setPageInert(false);
+  hideEl(inspector);
+  hideEl(document.getElementById("inspectorBackdrop"));
+  const trigger = inspectorTrigger;
+  inspectorTrigger = null;
+  if (wasShown && restoreFocus && trigger?.isConnected) trigger.focus({ preventScroll: true });
+}
+
+/**
+ * Pre-match sheet built from the ESPN fixture alone: upcoming fixtures carry no API-Football id,
+ * so there is nothing to fetch until kickoff.
+ */
+function openUpcomingInspector(fx, trigger = null) {
+  document.getElementById("inspectorTitle").textContent = `Предстоящ мач: ${fx.label_bg}`;
+  document.getElementById("inspectorBody").innerHTML = `
+    <div class="lmc-top insp-scoreboard-top">
+      <span class="lmc-league">${escapeHtml(fx.league_bg)}</span>
+      <span class="mc-date-badge">${escapeHtml(fx.date_bg)}</span>
+    </div>
+    <div class="lmc-scoreboard insp-scoreboard">
+      <div class="lmc-team">
+        ${teamCrestHtml(fx.home_logo, fx.home_bg, "crest-md")}
+        <span class="lmc-team-name">${escapeHtml(fx.home_bg)}</span>
+      </div>
+      <div class="mc-kickoff"><span>${escapeHtml(fx.time_bg)}</span><small>Начален час</small></div>
+      <div class="lmc-team away">
+        <span class="lmc-team-name">${escapeHtml(fx.away_bg)}</span>
+        ${teamCrestHtml(fx.away_logo, fx.away_bg, "crest-md")}
+      </div>
+    </div>
+    <div class="insp-meta"><strong>Стадион:</strong> ${escapeHtml(fx.venue || "-")} (${escapeHtml(fx.city || "-")})</div>
+    <p class="insp-upcoming-note">Статистиката, съставите и коефициентите на живо се появяват след началния сигнал. Дотогава можете да пуснете +EV анализ по пре-мач пазара.</p>
+  `;
+  state.inspectedFixture = { fixture_id: null, label_bg: fx.label_bg };
+  presentInspector(trigger);
+}
+
+async function openLiveMatchInspector(fixtureId, labelBg, trigger = null) {
+  const bodyEl = document.getElementById("inspectorBody");
   document.getElementById("inspectorTitle").textContent = `Инспектор на Живо: ${labelBg}`;
   bodyEl.innerHTML = `<p class="loading-inline-text">Извличане на емблеми, статистика, официални стартови състави и коефициенти...</p>`;
-  // On phones the inspector is a fixed bottom sheet; scrolling the page under it would only jump.
-  if (!isCompactLayout()) inspector.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  else inspector.scrollTop = 0;
-
   state.inspectedFixture = { fixture_id: fixtureId, label_bg: labelBg };
+  presentInspector(trigger);
 
   try {
     const resp = await fetch(`/api/live/${encodeURIComponent(fixtureId)}`);
     const d = await resp.json();
+    // Two quick taps: only the match still on screen may draw.
+    if (state.inspectedFixture?.fixture_id !== fixtureId) return;
     if (!d.ok) {
       bodyEl.innerHTML = `<p class="text-error">Няма детайлни данни за този мач.</p>`;
       return;
@@ -1055,33 +1515,12 @@ async function loadUpcomingFixtures() {
   try {
     const resp = await fetch("/api/fixtures");
     const data = await resp.json();
-    if (!(data.ok && Array.isArray(data.fixtures) && data.fixtures.length > 0)) {
-      decorateStaticUpcomingChips();
-    } else {
-      const box = document.getElementById("upcomingFixturesChips");
-      box.innerHTML = "";
-      data.fixtures.slice(0, 6).forEach((fx) => {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "fixture-chip";
-        btn.title = `${fx.league_bg} • ${fx.date_bg} ${fx.time_bg} ч.`;
-        btn.innerHTML = `
-          ${teamCrestHtml(fx.home_logo, fx.home_bg, "crest-xs")}
-          <span>${escapeHtml(fx.label_bg)} • ${escapeHtml(fx.date_bg)}</span>
-          ${teamCrestHtml(fx.away_logo, fx.away_bg, "crest-xs")}
-        `;
-        btn.addEventListener("click", () => {
-          document.getElementById("matchQueryInput").value = fx.label_bg;
-          startMatchWorkflow(fx.label_bg, null);
-        });
-        box.appendChild(btn);
-      });
-      staggerIn(box, "fixtures");
-    }
+    carousel.upcoming = data.ok && Array.isArray(data.fixtures) ? data.fixtures.slice(0, CAROUSEL_LIVE_CAP) : [];
   } catch (_) {
-    // Static chips stay usable offline; crests are only worth fetching when nothing replaces them.
-    decorateStaticUpcomingChips();
+    // An empty list, not null: null means "still loading" and would keep the placeholders up.
+    carousel.upcoming = [];
   }
+  renderMatchCarousel();
 }
 
 async function loadSkillSpec() {
@@ -1799,7 +2238,7 @@ function bindEvents() {
     if (!entry) return;
     const m = entry.m;
     if (btn.dataset.action === "inspect") {
-      openLiveMatchInspector(m.fixture_id, m.label_bg);
+      openLiveMatchInspector(m.fixture_id, m.label_bg, btn);
     } else {
       document.getElementById("matchQueryInput").value = m.label_bg;
       startMatchWorkflow(m.label_bg, m.fixture_id);
@@ -1837,14 +2276,6 @@ function bindEvents() {
     e.preventDefault();
     const val = document.getElementById("matchQueryInput").value;
     startMatchWorkflow(val, null);
-  });
-
-  document.querySelectorAll("#upcomingFixturesChips .fixture-chip").forEach((chip) => {
-    chip.addEventListener("click", () => {
-      const m = chip.dataset.match;
-      document.getElementById("matchQueryInput").value = m;
-      startMatchWorkflow(m, null);
-    });
   });
 
   document.getElementById("globalBankrollInput").addEventListener("change", () => {

@@ -147,7 +147,7 @@ input:focus-visible { outline: none; }
 
 /* Numbers that move (odds, scores, stakes) never reflow sideways. */
 .num, .kpi-value, .lmc-score, .mhb-center-main, .price-cell, .stepper-badge,
-.chip-score-pill, .chip-min-tag, .lmc-minute-badge, .quota-pill, .md-table, .dc-grid-table {
+.mc-count, .mc-position, .mc-kickoff, .lmc-minute-badge, .quota-pill, .md-table, .dc-grid-table {
   font-variant-numeric: tabular-nums;
 }
 
@@ -202,8 +202,6 @@ input:focus-visible { outline: none; }
   letter-spacing: 0.03em;
   color: var(--bone-2);
 }
-.crest-xs { width: 22px; height: 22px; }
-.crest-xs .crest-monogram { font-size: 9px; }
 .crest-sm { width: 30px; height: 30px; }
 .crest-md { width: 42px; height: 42px; }
 .crest-md .crest-monogram { font-size: 14px; }
@@ -513,7 +511,9 @@ input:focus-visible { outline: none; }
   .btn-secondary-sm:hover, .btn-utility:hover, .pwa-top-btn:hover, .pwa-sidebar-btn:hover,
   .icon-close-btn:hover, .mobile-menu-btn:hover { border-color: rgba(214, 236, 222, 0.3); background: rgba(255, 255, 255, 0.06); }
   .btn-utility.accent:hover, .quick-chat-toggle-btn:hover { background: rgba(200, 242, 58, 0.18); }
-  .fixture-chip:hover, .prompt-pill:hover { border-color: var(--volt-edge); color: var(--bone); }
+  .prompt-pill:hover { border-color: var(--volt-edge); color: var(--bone); }
+  .mc-card:hover, .mc-filter:hover:not([aria-pressed="true"]) { border-color: var(--seam-strong); }
+  .mc-nav:hover:not([aria-disabled="true"]), .mc-autoplay:hover { border-color: rgba(214, 236, 222, 0.3); background: rgba(255, 255, 255, 0.06); }
   .live-match-card:hover, .history-card:hover { border-color: var(--seam-strong); }
   .subtab-btn:hover:not(.active) { color: var(--bone); background: rgba(255, 255, 255, 0.04); }
   .md-table tbody tr:hover td { background: rgba(255, 255, 255, 0.025); }
@@ -619,45 +619,149 @@ input::placeholder { color: var(--lichen); opacity: 1; }
 }
 .odds-triple input:disabled { color: var(--lichen); font: 500 14px var(--font-sans); text-align: left; opacity: 1; }
 
-/* Live strip + upcoming chips */
-.fixtures-strip { margin-top: 18px; }
-.live-strip-bar {
-  padding: 14px 16px;
+.loading-inline-text { font-size: 13.5px; color: var(--lichen); }
+
+/* Match carousel: native scroll-snap does the swiping; app.js only sets --d on each slide
+   (0 centred .. 1 a card away) for the depth effect. Cards reuse the Live grid's scoreboard. */
+.match-carousel {
+  margin-top: 18px;
+  padding: 12px 0 10px;
   border-radius: var(--r-md);
-  border: 1px solid rgba(255, 91, 74, 0.22);
-  background: linear-gradient(180deg, rgba(255, 91, 74, 0.07), rgba(255, 91, 74, 0.01));
+  border: 1px solid var(--seam);
+  background: var(--well);
 }
-.strip-head-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
-.live-indicator-label {
+.mc-filters {
+  display: flex;
+  gap: 6px;
+  padding: 0 14px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.mc-filters::-webkit-scrollbar { display: none; }
+.mc-filter {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
-  font: 700 12.5px var(--font-sans);
-  letter-spacing: 0.04em;
-  color: var(--flare);
-}
-.fixtures-label { display: block; margin-bottom: 9px; font: 600 13px var(--font-sans); color: var(--lichen); }
-.fixtures-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.fixture-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 38px;
+  gap: 7px;
   flex-shrink: 0;
-  padding: 0 12px 0 6px;
+  height: 34px;
+  padding: 0 6px 0 12px;
   border-radius: 999px;
+  border: 1px solid var(--seam-strong);
+  background: transparent;
+  color: var(--bone-2);
+  font: 600 13px var(--font-sans);
+  white-space: nowrap;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+.mc-filter[aria-pressed="true"] { border-color: var(--volt-edge); background: var(--volt-wash); color: var(--bone); }
+.mc-filter .live-red-dot { width: 7px; height: 7px; }
+.mc-count {
+  min-width: 22px;
+  padding: 4px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--lichen);
+  font: 700 12px/1 var(--font-sans);
+  text-align: center;
+}
+.mc-filter[aria-pressed="true"] .mc-count { background: rgba(200, 242, 58, 0.16); color: var(--volt); }
+
+/* cqi: card width and the centring padding follow the carousel's width, not the window's. */
+.mc-viewport { container-type: inline-size; }
+.mc-track {
+  --card-w: min(19rem, 80cqi);
+  position: relative; /* app.js measures each slide's offsetLeft against the track */
+  display: flex;
+  gap: 12px;
+  margin: 0;
+  padding: 12px calc(50cqi - var(--card-w) / 2) 14px;
+  list-style: none;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.mc-track::-webkit-scrollbar { display: none; }
+/* One card per swipe, as Swiper did: a fling cannot skip past the next match. */
+.mc-slide { display: flex; flex: 0 0 var(--card-w); scroll-snap-align: center; scroll-snap-stop: always; }
+.mc-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 14px 13px;
+  border-radius: var(--r-lg);
+  border: 1px solid var(--seam);
+  background: var(--cold-glass);
+  box-shadow: var(--edge-light);
+  color: var(--bone);
+  font: inherit;
+  text-align: left;
+  transition: border-color 0.2s ease;
+}
+/* One height for every card, placeholder and empty state, so loading data or switching tabs
+   never moves the page below the carousel. 208px is a card with two-line team names. */
+.mc-card, .mc-empty { min-height: 208px; }
+@media (prefers-reduced-motion: no-preference) {
+  /* Coverflow depth without 3D: side cards shrink and dim with their distance from the centre. */
+  .mc-card { scale: calc(1 - 0.12 * var(--d, 0)); opacity: calc(1 - 0.4 * var(--d, 0)); }
+}
+.mc-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.mc-league { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--lichen); font: 600 12.5px var(--font-sans); }
+.mc-league > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.mc-card .lmc-scoreboard { padding: 14px 8px 16px; gap: 6px; }
+/* A narrow card stacks each crest above its name on both sides. */
+.mc-card .lmc-team { flex-direction: column; justify-content: flex-start; gap: 8px; text-align: center; }
+/* Two lines are kept for every name and the crest is the same size at every width: card height
+   then never depends on which teams are playing. */
+.mc-card .lmc-team .crest-md { width: 42px; height: 42px; }
+.mc-card .lmc-team-name { min-height: 2.16em; font-size: 16px; }
+.mc-card .lmc-score { font-size: 38px; }
+.mc-meta { min-height: 1.3em; overflow: hidden; color: var(--lichen); font-size: 12.5px; line-height: 1.3; white-space: nowrap; text-overflow: ellipsis; }
+.mc-date-badge {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--ice-wash);
+  color: var(--ice);
+  font: 700 14px/1 var(--font-display);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.mc-kickoff { display: grid; justify-items: center; gap: 6px; color: var(--bone-2); font: 800 30px/0.9 var(--font-display); white-space: nowrap; }
+.mc-kickoff small { color: var(--lichen); font: 600 11.5px var(--font-sans); }
+.mc-more { align-items: center; justify-content: center; gap: 6px; text-align: center; }
+.mc-more-count { color: var(--volt); font: 800 46px/0.9 var(--font-display); }
+.mc-more-label { color: var(--bone); font: 700 18px/1.1 var(--font-display); }
+.mc-more-cta { margin-top: 8px; color: var(--ice); font: 600 13px var(--font-sans); }
+.mc-empty { align-items: center; justify-content: center; padding: 0 12px; text-align: center; }
+
+.mc-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 0 14px; }
+.mc-nav,
+.mc-autoplay {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 50%;
   border: 1px solid var(--seam-strong);
   background: rgba(255, 255, 255, 0.03);
   color: var(--bone-2);
-  font: 600 13.5px var(--font-sans);
-  white-space: nowrap;
-  scroll-snap-align: start;
-  transition: border-color 0.15s ease, color 0.15s ease;
+  transition: border-color 0.15s ease, background-color 0.15s ease, opacity 0.15s ease;
 }
-.live-chip { border-color: rgba(255, 91, 74, 0.26); color: var(--bone); }
-.chip-min-tag { padding-left: 6px; font: 700 15px/1 var(--font-display); color: var(--flare); }
-.chip-score-pill { padding: 0 3px; font: 800 18px/1 var(--font-display); color: var(--volt); }
-.loading-inline-text { font-size: 13.5px; color: var(--lichen); }
+.mc-nav svg,
+.mc-autoplay svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.mc-autoplay .mc-icon-play { fill: currentColor; stroke: none; }
+.mc-autoplay[aria-pressed="true"] .mc-icon-play,
+.mc-autoplay[aria-pressed="false"] .mc-icon-pause { display: none; }
+/* aria-disabled, not disabled: a disabled button would drop keyboard focus at either end. */
+.mc-nav[aria-disabled="true"] { opacity: 0.35; cursor: default; }
+.mc-position { min-width: 44px; color: var(--lichen); font: 600 13px var(--font-sans); text-align: center; }
+.mc-controls .btn-link-live { min-height: 36px; margin-left: auto; padding: 0 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .mc-autoplay { display: none; }
+}
 
 /* Live dot: compositor-only ping (transform + opacity). */
 .live-red-dot {
@@ -1155,6 +1259,42 @@ li::marker { color: var(--volt); }
 .inspector-header h3 { min-width: 0; font: 750 23px/1.1 var(--font-display); color: var(--bone); }
 .inspector-header-btns { display: flex; gap: 8px; flex-shrink: 0; }
 .sheet-backdrop { display: none; }
+/* The panel itself takes focus when it opens as an overlay; its buttons keep their rings. */
+.live-inspector-card:focus-visible { outline: none; }
+.insp-upcoming-note { margin-top: 14px; color: var(--bone-2); font-size: 13.5px; line-height: 1.5; }
+
+/* Opened outside the desktop Live screen (from the dashboard carousel): a side panel. */
+@media (width > 880px) {
+  .sheet-backdrop.is-overlay {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 65;
+    background: rgba(0, 0, 0, 0.55);
+  }
+  .live-inspector-card.is-overlay {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 70;
+    width: min(520px, 100vw);
+    margin: 0;
+    padding: calc(20px + var(--safe-top)) 22px calc(22px + var(--safe-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-right: 0;
+    border-radius: var(--r-lg) 0 0 var(--r-lg);
+    background: rgba(12, 16, 14, 0.94);
+    -webkit-backdrop-filter: var(--chrome-blur);
+    backdrop-filter: var(--chrome-blur);
+    box-shadow: -24px 0 60px rgba(0, 0, 0, 0.6);
+  }
+  .live-inspector-card.is-overlay .inspector-header { flex-wrap: wrap; }
+  .live-inspector-card.is-overlay .inspector-header h3 { flex-basis: 100%; font-size: 21px; }
+  .live-inspector-card.is-overlay .quant-two-col,
+  .live-inspector-card.is-overlay .lineups-grid { grid-template-columns: minmax(0, 1fr); }
+}
 .insp-scoreboard-top { margin-bottom: 10px; }
 .insp-scoreboard { margin-bottom: 18px; }
 .insp-minute { margin-left: 8px; color: var(--flare); font-size: 15px; }
@@ -1486,18 +1626,8 @@ li::marker { color: var(--volt); }
   #matchQueryInput, .chat-input-bar input, .drawer-input-row input, .live-filter-input,
   .odds-triple input, .calc-form > input { font-size: 16px; }
 
-  /* Chips scroll sideways instead of stacking six tall rows. */
-  .fixtures-chips {
-    flex-wrap: nowrap;
-    margin: 0 -16px;
-    padding: 0 16px 2px;
-    overflow-x: auto;
-    scroll-snap-type: x proximity;
-    scroll-padding-inline: 16px;
-    scrollbar-width: none;
-  }
-  .fixtures-chips::-webkit-scrollbar { display: none; }
-  .live-strip-bar .fixtures-chips { margin: 0 -16px; }
+  /* The carousel runs edge to edge of the search card: the centred match gets the room. */
+  .match-carousel { margin-inline: -16px; border-inline: 0; border-radius: 0; }
 
   .workflow-stepper-card { padding: 16px; }
   .stepper-track { grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -1696,9 +1826,6 @@ li::marker { color: var(--volt); }
 }
 :root[data-nav-dir="back"] { --vt-shift: -28px; }
 
-/* Reserve one chip row: skeleton, empty message and live chips share this height (no CLS). */
-#dashboardLiveChips { min-height: 36px; align-items: center; }
-
 /* --- Navigation: one indicator that glides between items --------------- */
 .nav-btn,
 .mob-nav-item { position: relative; isolation: isolate; }
@@ -1814,6 +1941,11 @@ li::marker { color: var(--volt); }
   .live-inspector-card:is(.hidden, [data-closing]) { translate: 0 100%; }
   @starting-style { .live-inspector-card { translate: 0 100%; } }
 }
+/* The desktop side panel slides in from, and back out to, the right edge. */
+@media (width > 880px) and (prefers-reduced-motion: no-preference) {
+  .live-inspector-card.is-overlay:is(.hidden, [data-closing]) { translate: 100% 0; opacity: 1; }
+  @starting-style { .live-inspector-card.is-overlay { translate: 100% 0; opacity: 1; } }
+}
 
 /* --- Content reveals ----------------------------------------------------- */
 @media (prefers-reduced-motion: no-preference) {
@@ -1844,13 +1976,6 @@ li::marker { color: var(--volt); }
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.05), transparent);
   transform: translateX(-100%);
   animation: shimmer 1.4s ease-in-out infinite;
-}
-.skeleton-chip {
-  display: inline-block;
-  /* Three placeholders stay on one row on phones, so the swap to real chips doesn't shift the page. */
-  width: min(190px, 30%);
-  height: 36px;
-  border-radius: 999px;
 }
 .skeleton-history { min-height: 168px; }
 
